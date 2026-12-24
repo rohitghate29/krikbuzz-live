@@ -2,7 +2,7 @@
 
 A real-time cricket match centre. One Node service serves the API and the React app, with Postgres behind it.
 
-**Status:** phase 7. All mandatory features are built: accounts, scoring, the always-live demo match, live WebSocket feed, match screen, predictions, leaderboard, fan chat, AI commentary and "Ask the match".
+**Status:** phase 8. All mandatory features and the three bonus ones (voice, offline app, wicket alerts) are built: accounts, scoring, the always-live demo match, live WebSocket feed, match screen, predictions, leaderboard, fan chat, AI commentary and "Ask the match".
 
 ## Run it locally
 
@@ -70,6 +70,9 @@ To check the real AI, put a key in `.env` and run `npm run ai-check -- moderatio
 | `GET /api/matches/:id/chat` | Everyone | `{ messages }`, the last 50 |
 | `POST /api/matches/:id/chat` | Logged in | `{ text }` gives 201 `{ message }`, 422 if it is abusive, or 429 after 5 messages in 10 seconds |
 | `POST /api/matches/:id/ask` | Logged in | `{ question }` gives `{ answer, refused }`, or 429 after 10 questions in a minute |
+| `GET /api/push/key` | Everyone | `{ key }`, needed by the browser to subscribe |
+| `POST /api/matches/:id/alerts` | Everyone | A browser push subscription. Turns on wicket alerts for 3 hours |
+| `POST /api/matches/:id/alerts/stop` | Everyone | `{ endpoint }` turns them off |
 
 **Live feed:** connect a WebSocket to `/ws?matchId=<id>&since=<seq>`. No login is needed. Every ball is a message with `"type": "ball"` and the same content as the `balls` endpoint. After each over there is also a message with `"type": "leaderboard"` and the top ten. Chat arrives as `"type": "chat"`. Without `since`, only new balls are sent. An unknown match is refused with 404 and a bad `since` with 400.
 
@@ -131,6 +134,14 @@ The word check cannot catch every invented detail, such as "a clean strike". It 
 4. If the AI does not answer within 1.5 seconds, the blocklist decides alone and chat stays open. This means some abuse can get through during an AI outage, or when the free quota runs out. In December 2026 the free limits were 10 requests a minute on Groq and 15 per model on Gemini.
 
 Only the message text is sent to the AI provider, not the fan's name or email.
+
+## Bonus features
+
+- **Voice:** "Ask by voice" on the Ask tab listens for a question and reads the answer aloud. It uses the browser's own speech recognition, so the button is hidden where there is none. Some browsers, including Chrome, send the audio to their maker to turn it into text.
+- **Offline app:** the site can be installed. The page is stored by a service worker (`web/public/sw.js`), and the latest score is saved on the phone every few seconds. With no network, the full scorecard still opens, marked with the time it is from.
+- **Wicket alerts:** at most one every 2 minutes per fan, for 3 hours, because the demo loses wickets all day long. On an iPhone, the app must be added to the home screen first. The server only sends to known push services, so a fake subscription cannot aim it at other addresses.
+
+Voice, installing and alerts need HTTPS, or `localhost`.
 
 ## How a reconnecting fan gets missed balls
 
