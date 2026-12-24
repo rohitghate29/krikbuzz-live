@@ -1,0 +1,45 @@
+import { randomUUID } from 'node:crypto'
+import type { Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { after } from 'node:test'
+import type pg from 'pg'
+import { createApp } from '../server/app.ts'
+import { createPool, migrate } from '../server/db.ts'
+
+// Set BASE_URL to run the contract tests against a deployed site instead of a local server.
+const { BASE_URL, TEST_DATABASE_URL } = process.env
+export const local = { skip: BASE_URL ? 'needs direct database access' : false }
+export const secret = 'test-secret-that-is-long-enough-to-use'
+
+export let pool: pg.Pool
+let base = BASE_URL?.replace(/\/$/, '')
+let server: Server | undefined
+
+// Runs on import, so the server is ready before any test file goes further.
+if (!base) {
+  if (!TEST_DATABASE_URL) throw new Error('Set TEST_DATABASE_URL or BASE_URL')
+  pool = createPool(TEST_DATABASE_URL)
+  await Promise.all([migrate(pool), migrate(pool)])
+  server = createApp(pool, secret).listen(0)
+  await new Promise((resolve) => server!.once('listening', resolve))
+  base = `http://localhost:${(server.address() as AddressInfo).port}`
+}
+
+after(async () => {
+  server?.close()
+  await pool?.end()
+})
+
+export async function call(path: string, options: { body?: unknown; token?: string } = {}) {
+  const res = await fetch(base + path, {
+    method: options.body === undefined ? 'GET' : 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.token && { Authorization: `Bearer ${options.token}` }),
+    },
+    body: typeof options.body === 'string' ? options.body : JSON.stringify(options.body),
+  })
+  return { status: res.status, body: await res.json() }
+}
+
+export const fan = () => ({ email: `fan-${randomUUID()}@example.com`, password: 'correct horse', name: 'Test Fan' })

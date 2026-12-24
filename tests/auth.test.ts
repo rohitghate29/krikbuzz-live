@@ -1,52 +1,11 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { after, before, test } from 'node:test'
+import { test } from 'node:test'
 import express from 'express'
 import jwt from 'jsonwebtoken'
-import type pg from 'pg'
-import { createApp } from '../server/app.ts'
 import { createAuth, seedAdmin } from '../server/auth.ts'
-import { createPool, migrate } from '../server/db.ts'
-
-// Set BASE_URL to run the contract tests against a deployed site instead of a local server.
-const { BASE_URL, TEST_DATABASE_URL } = process.env
-const local = { skip: BASE_URL ? 'needs direct database access' : false }
-const secret = 'test-secret-that-is-long-enough-to-use'
-
-let base = BASE_URL?.replace(/\/$/, '')
-let pool: pg.Pool
-let server: Server | undefined
-
-before(async () => {
-  if (base) return
-  if (!TEST_DATABASE_URL) throw new Error('Set TEST_DATABASE_URL or BASE_URL')
-  pool = createPool(TEST_DATABASE_URL)
-  await Promise.all([migrate(pool), migrate(pool)])
-  server = createApp(pool, secret).listen(0)
-  await new Promise((resolve) => server!.once('listening', resolve))
-  base = `http://localhost:${(server.address() as AddressInfo).port}`
-})
-
-after(async () => {
-  server?.close()
-  await pool?.end()
-})
-
-async function call(path: string, options: { body?: unknown; token?: string } = {}) {
-  const res = await fetch(base + path, {
-    method: options.body === undefined ? 'GET' : 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.token && { Authorization: `Bearer ${options.token}` }),
-    },
-    body: typeof options.body === 'string' ? options.body : JSON.stringify(options.body),
-  })
-  return { status: res.status, body: await res.json() }
-}
-
-const fan = () => ({ email: `fan-${randomUUID()}@example.com`, password: 'correct horse', name: 'Test Fan' })
+import { call, fan, local, pool, secret } from './harness.ts'
 
 test('health returns exactly the contract body', async () => {
   assert.deepEqual(await call('/api/health'), { status: 200, body: { status: 'ok' } })
