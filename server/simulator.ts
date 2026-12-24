@@ -21,6 +21,8 @@ export async function seedMatches(pool: pg.Pool) {
       newMatch(teams, 1, toss()),
     ])
   }
+  // A next ball far in the future would leave a match frozen, for example after the database clock changed.
+  await pool.query('UPDATE matches SET next_ball_at = now() WHERE next_ball_at > now() + $1::interval', [BALL_EVERY])
 }
 
 /** Invents and scores one ball. A finished match is followed by the first ball of the next one. */
@@ -91,10 +93,11 @@ export async function bowl(pool: pg.Pool, matchId?: string, comment?: Commentato
       message,
     ])
     await scoreOver(db, match, message)
-    // Timed from the previous due time so the pace does not drift, unless the server was down.
+    // Timed from the previous due time so the pace does not drift, unless the server was down. Never more
+    // than one gap away, or extra balls bowled by an admin would add up and stall the match.
     await db.query(
       `UPDATE matches SET state = $2, last_seq = $3, running = running AND $4,
-         next_ball_at = greatest(next_ball_at, now() - $5::interval) + $5::interval
+         next_ball_at = least(greatest(next_ball_at, now() - $5::interval), now()) + $5::interval
        WHERE id = $1`,
       [row.id, match, message.seq, row.id === DEMO_ID || !match.result, BALL_EVERY],
     )

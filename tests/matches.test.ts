@@ -72,8 +72,17 @@ test('an admin can run the exhibition match but not stop the demo', local, async
 })
 
 test('parallel bowling loses nothing, and replaying the balls rebuilds the scorecard', local, async () => {
+  // Extra balls must not push the next automatic one into the future.
+  const dueIn = async () =>
+    (await pool.query<{ s: number }>("SELECT extract(epoch FROM next_ball_at - now())::float AS s FROM matches WHERE id = 'demo'")).rows[0]!.s
+
   // Enough balls to finish several matches, so it crosses innings, results and old-match clean-up.
   for (let i = 0; i < 160; i++) await Promise.all(Array.from({ length: 10 }, () => bowl(pool, 'demo')))
+
+  assert.ok((await dueIn()) <= 2.5, 'extra balls stalled the match')
+  await pool.query("UPDATE matches SET next_ball_at = now() + interval '1 hour' WHERE id = 'demo'")
+  await seedMatches(pool)
+  assert.ok((await dueIn()) <= 0, 'a restart did not unfreeze the match')
 
   const balls = await ballsSince(0)
   const { match } = (await call('/api/matches/demo')).body
