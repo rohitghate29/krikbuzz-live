@@ -54,8 +54,8 @@ export function App() {
 
       <main>
         <section className="match" aria-labelledby="match-title">
-          <h1 id="match-title">No match on right now</h1>
-          <p>When play starts, the score and every ball will show up here.</p>
+          <h1 id="match-title">The scoreboard is on its way</h1>
+          <p>Soon you will be able to follow the demo match here, ball by ball.</p>
         </section>
 
         {session.status === 'loading' && <p role="status">Loading your account…</p>}

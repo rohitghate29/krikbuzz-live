@@ -2,7 +2,7 @@
 
 A real-time cricket match centre. One Node service serves the API and the React app, with Postgres behind it.
 
-**Status:** phase 1 (accounts, roles, deploy setup). Live matches come next.
+**Status:** phase 2 (accounts, scoring, always-live demo match). WebSockets come next.
 
 ## Run it locally
 
@@ -32,7 +32,7 @@ npm run typecheck
 npm test
 ```
 
-To test a deployed site instead of a local server, set `BASE_URL`. This creates a few accounts there and skips the two tests that need the database.
+To test a deployed site instead of a local server, set `BASE_URL`. This creates a few accounts there and skips the tests that need direct database access.
 
 ## Deploy on Railway
 
@@ -49,6 +49,10 @@ To test a deployed site instead of a local server, set `BASE_URL`. This creates 
 | `POST /api/auth/signup` | Everyone | 201 `{ token, user }`, 409 if the email is taken |
 | `POST /api/auth/login` | Everyone | 200 `{ token, user }`, 401 if wrong, 429 after 10 failures |
 | `GET /api/auth/me` | Logged in | `{ user }` |
+| `GET /api/matches` | Everyone | `{ matches }` with the current scores |
+| `GET /api/matches/:id` | Everyone | `{ match }` with the full scorecard |
+| `GET /api/matches/:id/balls?since=<seq>` | Everyone | `{ balls }`, every stored ball after `seq`, in order |
+| `POST /api/matches/:id/simulate` | Admin | `{ action }` is `start` (default), `stop` or `ball`. Stopping `demo` is a 409 |
 
 Errors always look like `{ "error": "..." }`.
 
@@ -57,3 +61,9 @@ Errors always look like `{ "error": "..." }`.
 - Roles are checked on the server against the database on every request. Sign-up ignores any `role` the client sends.
 - Passwords are hashed with Node's built-in scrypt. Tokens are JWTs that last 7 days.
 - The admin account comes from environment variables. Its password is reset to that value on every start.
+- `shared/cricket.ts` is the only scoring code. Replaying the stored balls through it rebuilds the exact scorecard.
+- The demo bowls every 2.5 seconds and goes straight into the next match, so `runNo` says which playing of the match a ball belongs to. `seq` never resets.
+- Balls are saved before anyone sees them. A database row lock means several server instances can run and each ball is still bowled once.
+- The last four demo matches are kept. Older balls are deleted to stop the table growing without limit.
+- Overs and balls are numbered from 1. Runs in an over include extras.
+- Free hits, super overs, penalty runs and rain rules are not simulated. A tied match stays tied.
