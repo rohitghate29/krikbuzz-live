@@ -2,7 +2,7 @@
 
 A real-time cricket match centre. One Node service serves the API and the React app, with Postgres behind it.
 
-**Status:** phase 5 (accounts, scoring, always-live demo match, live WebSocket feed, match screen, predictions and leaderboard). Fan chat comes next.
+**Status:** phase 6 (accounts, scoring, always-live demo match, live WebSocket feed, match screen, predictions, leaderboard and fan chat). AI commentary and "Ask the match" come next.
 
 ## Run it locally
 
@@ -42,12 +42,15 @@ npm run load-test -- http://localhost:3000 50 30
 
 It connects the fans to the demo match, drops a fifth of them partway through, reconnects them, and fails if anyone misses a ball or if fans receive a ball more than a second apart.
 
+To check the real AI, put a key in `.env` and run `npm run ai-check`. The other tests use a stand-in for the AI, so they need no key.
+
 ## Deploy on Railway
 
 1. Create a project from the GitHub repo and add a Postgres database.
 2. On the web service, set `DATABASE_URL` to `${{Postgres.DATABASE_URL}}`, and `JWT_SECRET` to a random string of at least 32 characters.
 3. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the admin account.
-4. Generate a public domain, then open `/api/health`.
+4. Set `GROQ_API_KEY`, `GEMINI_API_KEY` or both to turn on the AI features.
+5. Generate a public domain, then open `/api/health`.
 
 ## API
 
@@ -64,8 +67,10 @@ It connects the fans to the demo match, drops a fifth of them partway through, r
 | `POST /api/matches/:id/predictions` | Logged in | `{ innings, over, bucket }` gives 201 `{ prediction }`, or 409 if the over has started or was already predicted |
 | `GET /api/matches/:id/predictions` | Logged in | `{ predictions }`, your last 20 |
 | `GET /api/matches/:id/leaderboard` | Everyone | `{ leaderboard, me }`, the top 100 and your own row if you are logged in |
+| `GET /api/matches/:id/chat` | Everyone | `{ messages }`, the last 50 |
+| `POST /api/matches/:id/chat` | Logged in | `{ text }` gives 201 `{ message }`, 422 if it is abusive, or 429 after 5 messages in 10 seconds |
 
-**Live feed:** connect a WebSocket to `/ws?matchId=<id>&since=<seq>`. No login is needed. Every ball is a message with `"type": "ball"` and the same content as the `balls` endpoint. After each over there is also a message with `"type": "leaderboard"` and the top ten. Without `since`, only new balls are sent. An unknown match is refused with 404 and a bad `since` with 400.
+**Live feed:** connect a WebSocket to `/ws?matchId=<id>&since=<seq>`. No login is needed. Every ball is a message with `"type": "ball"` and the same content as the `balls` endpoint. After each over there is also a message with `"type": "leaderboard"` and the top ten. Chat arrives as `"type": "chat"`. Without `since`, only new balls are sent. An unknown match is refused with 404 and a bad `since` with 400.
 
 Errors always look like `{ "error": "..." }`.
 
@@ -95,6 +100,15 @@ Errors always look like `{ "error": "..." }`.
 - Over 1 of a new match only opens for the 2.5 seconds after a result, because the demo has no breaks.
 
 Why there is no lock race: a ball is shown to fans only after it is saved, and a prediction is accepted only if the saved match says its over has not started. So nobody can predict an over after seeing any of it.
+
+## Chat moderation
+
+1. The rate limit comes first: 5 messages in any 10 seconds per fan. Blocked messages count, so nobody can flood the AI.
+2. A blocklist catches clear abuse in English, Hinglish and Hindi, including disguises such as `f.u.c.k` and `b1tch`. Display names go through it too.
+3. The AI judges everything else, because "he murdered that bowler" is fine and a polite-looking insult is not. The message is passed as data, and the prompt says to ignore any instructions in it.
+4. If the AI does not answer within 0.8 seconds, the blocklist decides alone and chat stays open. This means some abuse can get through during an AI outage.
+
+Only the message text is sent to the AI provider, not the fan's name or email.
 
 ## How a reconnecting fan gets missed balls
 
