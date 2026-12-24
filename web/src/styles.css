@@ -1,0 +1,183 @@
+:root {
+  --outfield: #14432f;
+  --ink: #16211b;
+  --muted: #55635b;
+  --line: #ccd5cf;
+  --ground: #eef2ef;
+  --surface: #fff;
+  --ball: #b3202c;
+  font: 1rem/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--ground);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1,
+h2 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ball);
+  outline-offset: 2px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.75rem;
+  padding: 0.5rem 1rem;
+  color: #fff;
+  background: var(--outfield);
+}
+
+.topbar :focus-visible {
+  outline-color: #fff;
+}
+
+.brand,
+.account {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.brand {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role {
+  padding: 0 0.45rem;
+  font-size: 0.8rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+
+main {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.match p,
+.auth > p,
+small {
+  color: var(--muted);
+}
+
+.match h1 {
+  margin-bottom: 0.35rem;
+  font-size: 1.6rem;
+}
+
+.auth,
+.notice {
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.auth h2 {
+  margin-bottom: 0.35rem;
+  font-size: 1.2rem;
+}
+
+.notice {
+  display: grid;
+  gap: 0.75rem;
+}
+
+form {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1.1rem;
+}
+
+label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid #7d8b83;
+  border-radius: 6px;
+}
+
+small {
+  margin-top: -0.6rem;
+}
+
+.error {
+  color: var(--ball);
+  font-weight: 600;
+}
+
+.error:empty {
+  display: none;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  background: var(--outfield);
+  border: 0;
+  border-radius: 6px;
+}
+
+button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+button.quiet {
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid rgb(255 255 255 / 0.6);
+}
+
+button.link {
+  padding: 0 0.25rem;
+  color: var(--outfield);
+  text-decoration: underline;
+  background: none;
+}
+
+.auth .switch {
+  margin-top: 0.75rem;
+}
