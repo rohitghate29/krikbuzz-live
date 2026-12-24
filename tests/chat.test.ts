@@ -6,9 +6,9 @@ import { test } from 'node:test'
 import WebSocket from 'ws'
 import { z } from 'zod'
 import type { ChatMessage } from '../shared/messages.ts'
-import { createRateLimit } from '../server/chat.ts'
 import { createLlm, type Llm } from '../server/llm.ts'
 import { createModerator, isBlocklisted } from '../server/moderation.ts'
+import { createRateLimit } from '../server/rateLimit.ts'
 import { base, call, createMatch, fakeAi, fan, local } from './harness.ts'
 
 const signUp = async (): Promise<string> => (await call('/api/auth/signup', { body: fan() })).body.token
