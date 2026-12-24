@@ -1,22 +1,38 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { ChatMessage } from '../../shared/messages.ts'
 import { currentInnings, formatOvers } from '../../shared/cricket.ts'
 import type { User } from '../../server/auth.ts'
 import { BallFeed } from './BallFeed.tsx'
+import { Chat } from './Chat.tsx'
 import { followMatch, type LiveMatch } from './followMatch.ts'
 import { Predict } from './Predict.tsx'
 import { Scoreboard } from './Scoreboard.tsx'
 import { Scorecard } from './Scorecard.tsx'
 
-const tabs = ['Balls', 'Predict', 'Scorecard'] as const
+const tabs = ['Balls', 'Predict', 'Chat', 'Scorecard'] as const
 
 export function MatchCentre({ id, user, onLogin }: { id: string; user: User | null; onLogin: () => void }) {
   const [live, setLive] = useState<LiveMatch>({ phase: 'loading' })
   const [tab, setTab] = useState(0)
   const following = useRef<ReturnType<typeof followMatch>>(null)
+  const [boardVisible, setBoardVisible] = useState(true)
+  const watchBoard = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const observer = new IntersectionObserver(([entry]) => setBoardVisible(entry!.isIntersecting))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([])
 
+  const chatListeners = useRef(new Set<(message: ChatMessage) => void>())
+  const onChat = useCallback((listener: (message: ChatMessage) => void) => {
+    chatListeners.current.add(listener)
+    return () => void chatListeners.current.delete(listener)
+  }, [])
+
   useEffect(() => {
-    const follow = (following.current = followMatch(id, setLive))
+    const tellListeners = (message: ChatMessage) => chatListeners.current.forEach((listener) => listener(message))
+    const follow = (following.current = followMatch(id, setLive, tellListeners))
     return follow.stop
   }, [id])
 
@@ -52,7 +68,9 @@ export function MatchCentre({ id, user, onLogin }: { id: string; user: User | nu
 
   return (
     <div className="centre">
-      <Scoreboard match={match} balls={balls} connected={connected} />
+      <div ref={watchBoard} className="board-area">
+        <Scoreboard match={match} balls={balls} connected={connected} />
+      </div>
       <div className="panels">
         <div className="tabbar">
           <div role="tablist" aria-label="Match details" onKeyDown={onTabKey}>
@@ -74,8 +92,8 @@ export function MatchCentre({ id, user, onLogin }: { id: string; user: User | nu
               </button>
             ))}
           </div>
-          {/* Repeats the score so it stays in view while scrolling. */}
-          <span className="mini-score" aria-hidden="true">
+          {/* Repeats the score once the scoreboard has scrolled away. */}
+          <span className="mini-score" hidden={boardVisible} aria-hidden="true">
             {match.teams[innings.team].short} {innings.runs}/{innings.wickets} ({formatOvers(innings.legalBalls)})
           </span>
         </div>
@@ -86,6 +104,9 @@ export function MatchCentre({ id, user, onLogin }: { id: string; user: User | nu
           <Predict id={id} match={match} connected={connected} liveLeaderboard={leaderboard} user={user} onLogin={onLogin} />
         </div>
         <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" tabIndex={0} hidden={tab !== 2}>
+          <Chat id={id} connected={connected} onChat={onChat} isOpen={tab === 2} user={user} onLogin={onLogin} />
+        </div>
+        <div role="tabpanel" id="panel-3" aria-labelledby="tab-3" tabIndex={0} hidden={tab !== 3}>
           <Scorecard match={match} />
         </div>
       </div>

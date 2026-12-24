@@ -1,6 +1,6 @@
 import type { Match } from '../../shared/cricket.ts'
 import { advance, dropOldestOver } from '../../shared/follow.ts'
-import type { BallMessage } from '../../shared/messages.ts'
+import type { BallMessage, ChatMessage } from '../../shared/messages.ts'
 import type { LeaderboardEntry, LeaderboardMessage } from '../../shared/predictions.ts'
 import type { MatchDetail } from '../../server/matches.ts'
 import { api } from './api.ts'
@@ -16,7 +16,11 @@ export type LiveMatch =
   | { phase: 'ready'; connected: boolean; match: Match; balls: BallMessage[]; leaderboard: LeaderboardEntry[] | null }
 
 /** Keeps a match up to date until stopped, reconnecting and catching up by itself. */
-export function followMatch(id: string, onChange: (state: LiveMatch) => void) {
+export function followMatch(
+  id: string,
+  onChange: (state: LiveMatch) => void,
+  onChat: (message: ChatMessage) => void,
+) {
   let match: Match | undefined
   let balls: BallMessage[] = []
   let leaderboard: LeaderboardEntry[] | null = null
@@ -80,10 +84,11 @@ export function followMatch(id: string, onChange: (state: LiveMatch) => void) {
     watchForSilence()
   }
 
-  function receive(message: BallMessage | LeaderboardMessage) {
+  function receive(message: BallMessage | LeaderboardMessage | ChatMessage) {
     heardAt = Date.now()
     attempts = 0
     watchForSilence()
+    if (message.type === 'chat') return onChat(message)
     if (message.type === 'leaderboard') {
       leaderboard = message.leaderboard
       return emit()
