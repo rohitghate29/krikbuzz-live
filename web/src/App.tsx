@@ -66,7 +66,11 @@ export function App() {
       </header>
 
       <main>
-        <MatchCentre id="demo" />
+        <MatchCentre
+          id="demo"
+          user={session.status === 'in' ? session.user : null}
+          onLogin={() => dialog.current?.showModal()}
+        />
       </main>
 
       <dialog ref={dialog} aria-labelledby="auth-title">

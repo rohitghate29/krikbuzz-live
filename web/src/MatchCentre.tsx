@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { currentInnings, formatOvers } from '../../shared/cricket.ts'
+import type { User } from '../../server/auth.ts'
 import { BallFeed } from './BallFeed.tsx'
 import { followMatch, type LiveMatch } from './followMatch.ts'
+import { Predict } from './Predict.tsx'
 import { Scoreboard } from './Scoreboard.tsx'
 import { Scorecard } from './Scorecard.tsx'
 
-const tabs = ['Balls', 'Scorecard'] as const
+const tabs = ['Balls', 'Predict', 'Scorecard'] as const
 
-export function MatchCentre({ id }: { id: string }) {
+export function MatchCentre({ id, user, onLogin }: { id: string; user: User | null; onLogin: () => void }) {
   const [live, setLive] = useState<LiveMatch>({ phase: 'loading' })
   const [tab, setTab] = useState(0)
   const following = useRef<ReturnType<typeof followMatch>>(null)
@@ -37,7 +39,7 @@ export function MatchCentre({ id }: { id: string }) {
     )
   }
 
-  const { match, balls, connected } = live
+  const { match, balls, connected, leaderboard } = live
   const innings = currentInnings(match)
 
   function onTabKey(event: KeyboardEvent) {
@@ -81,6 +83,9 @@ export function MatchCentre({ id }: { id: string }) {
           <BallFeed match={match} balls={balls} />
         </div>
         <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" tabIndex={0} hidden={tab !== 1}>
+          <Predict id={id} match={match} connected={connected} liveLeaderboard={leaderboard} user={user} onLogin={onLogin} />
+        </div>
+        <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" tabIndex={0} hidden={tab !== 2}>
           <Scorecard match={match} />
         </div>
       </div>

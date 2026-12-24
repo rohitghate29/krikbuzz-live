@@ -1,6 +1,7 @@
 import type { Match } from '../../shared/cricket.ts'
 import { advance, dropOldestOver } from '../../shared/follow.ts'
 import type { BallMessage } from '../../shared/messages.ts'
+import type { LeaderboardEntry, LeaderboardMessage } from '../../shared/predictions.ts'
 import type { MatchDetail } from '../../server/matches.ts'
 import { api } from './api.ts'
 
@@ -12,12 +13,13 @@ const MAX_RETRY_MS = 15_000
 export type LiveMatch =
   | { phase: 'loading' }
   | { phase: 'error' }
-  | { phase: 'ready'; connected: boolean; match: Match; balls: BallMessage[] }
+  | { phase: 'ready'; connected: boolean; match: Match; balls: BallMessage[]; leaderboard: LeaderboardEntry[] | null }
 
 /** Keeps a match up to date until stopped, reconnecting and catching up by itself. */
 export function followMatch(id: string, onChange: (state: LiveMatch) => void) {
   let match: Match | undefined
   let balls: BallMessage[] = []
+  let leaderboard: LeaderboardEntry[] | null = null
   let seq = 0
   let isLive = false
   let connected = false
@@ -35,7 +37,7 @@ export function followMatch(id: string, onChange: (state: LiveMatch) => void) {
   function emit() {
     emitTimer ??= window.setTimeout(() => {
       emitTimer = undefined
-      if (match) onChange({ phase: 'ready', connected, match, balls })
+      if (match) onChange({ phase: 'ready', connected, match, balls, leaderboard })
     }, 30)
   }
 
@@ -78,10 +80,14 @@ export function followMatch(id: string, onChange: (state: LiveMatch) => void) {
     watchForSilence()
   }
 
-  function receive(message: BallMessage) {
+  function receive(message: BallMessage | LeaderboardMessage) {
     heardAt = Date.now()
     attempts = 0
     watchForSilence()
+    if (message.type === 'leaderboard') {
+      leaderboard = message.leaderboard
+      return emit()
+    }
     if (message.type !== 'ball' || message.seq <= seq) return
     try {
       // After a very long absence the oldest missed balls are gone.
