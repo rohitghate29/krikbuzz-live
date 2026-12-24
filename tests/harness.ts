@@ -4,10 +4,13 @@ import type { AddressInfo } from 'node:net'
 import { after } from 'node:test'
 import type pg from 'pg'
 import { newMatch } from '../shared/cricket.ts'
+import type { BallMessage } from '../shared/messages.ts'
 import { createApp } from '../server/app.ts'
 import type { Llm } from '../server/llm.ts'
 import { createPool, migrate } from '../server/db.ts'
 import { fixtures } from '../server/fixtures.ts'
+import { announce } from '../server/predictions.ts'
+import { createSummaries } from '../server/summary.ts'
 import { createPush, type Push } from '../server/push.ts'
 import { createHub, type Hub } from '../server/hub.ts'
 
@@ -38,7 +41,8 @@ if (!base) {
     if (alertFailure.statusCode) throw Object.assign(new Error('test failure'), { statusCode: alertFailure.statusCode })
     sentAlerts.push({ endpoint, payload })
   })
-  server = createApp(pool, secret, (hub = createHub(pool)), (request) => fakeAi.answer(request), undefined, push).listen(0)
+  hub = createHub(pool)
+  server = startServer(hub)
   hub.attach(server)
   await new Promise((resolve) => server!.once('listening', resolve))
   base = `http://localhost:${(server.address() as AddressInfo).port}`
@@ -60,6 +64,14 @@ export async function call(path: string, options: { body?: unknown; token?: stri
     body: typeof options.body === 'string' ? options.body : JSON.stringify(options.body),
   })
   return { status: res.status, body: await res.json() }
+}
+
+/** The whole app, with stand-ins for the AI and push services. */
+export function startServer(serverHub: Hub) {
+  const llm: Llm = (request) => fakeAi.answer(request)
+  const summaries = createSummaries(pool, llm)
+  const onBall = (ball: BallMessage) => announce(pool, serverHub, ball, push, summaries)
+  return createApp({ pool, jwtSecret: secret, hub: serverHub, llm, onBall, push, summaries }).listen(0)
 }
 
 /** Each test gets its own match, so tests in other files cannot add balls to it. */

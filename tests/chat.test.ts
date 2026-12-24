@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -9,7 +10,7 @@ import type { ChatMessage } from '../shared/messages.ts'
 import { createLlm, type Llm } from '../server/llm.ts'
 import { createModerator, isBlocklisted } from '../server/moderation.ts'
 import { createRateLimit } from '../server/rateLimit.ts'
-import { base, call, createMatch, fakeAi, fan, local } from './harness.ts'
+import { base, call, createMatch, fakeAi, fan, local, pool } from './harness.ts'
 
 const signUp = async (): Promise<string> => (await call('/api/auth/signup', { body: fan() })).body.token
 const say = (token: string | undefined, text: unknown, id = 'demo') => call(`/api/matches/${id}/chat`, { token, body: { text } })
@@ -80,17 +81,21 @@ test('AI client: uses the second provider when the first fails, and never waits 
   assert.equal(createLlm([]), null)
 })
 
-test('rate limit counts any 10 seconds, not fixed slots', () => {
-  let now = 9000
-  const waitTime = createRateLimit(5, 10_000, () => now)
-  for (let i = 0; i < 5; i++) assert.equal(waitTime('a'), 0)
-  assert.equal(waitTime('b'), 0)
-  now = 11_000
-  assert.equal(waitTime('a'), 8000)
-  now = 18_999
-  assert.equal(waitTime('a'), 1)
-  now = 19_000
-  assert.equal(waitTime('a'), 0)
+test('rate limit counts any 10 seconds, not fixed slots', local, async () => {
+  const waitTime = createRateLimit(pool, 'test', 5, 10_000)
+  const key = randomUUID()
+  const passTime = (seconds: number) =>
+    pool.query('UPDATE rate_limits SET attempts = ARRAY(SELECT t - make_interval(secs => $2) FROM unnest(attempts) t) WHERE key = $1', [`test:${key}`, seconds])
+  assert.equal(await waitTime(key), 0)
+  await passTime(8)
+  for (let i = 0; i < 4; i++) assert.equal(await waitTime(key), 0)
+  const wait = await waitTime(key)
+  assert.ok(wait > 0 && wait <= 2000, `${wait}`)
+  assert.equal(await waitTime(randomUUID()), 0)
+  // Only the first attempt is now old enough to be forgotten, which frees one place.
+  await passTime(2.5)
+  assert.equal(await waitTime(key), 0)
+  assert.ok((await waitTime(key)) > 5000)
 })
 
 test('the sixth message in 10 seconds is a 429, and blocked messages count', async () => {

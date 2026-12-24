@@ -1,10 +1,13 @@
 // Connects many fans to a running site and checks that each one gets every ball, in order.
 // Usage: npm run load-test -- [url] [clients] [seconds]
+// Several addresses, separated by commas, spread the fans over several server instances.
 import { setTimeout as wait } from 'node:timers/promises'
 import WebSocket from 'ws'
 
 const [url = 'http://localhost:3000', clients = '50', seconds = '30'] = process.argv.slice(2)
-const base = url.replace(/\/$/, '')
+const bases = url.split(',').map((address) => address.replace(/\/$/, ''))
+const base = bases[0]!
+let connections = 0
 const count = Number(clients)
 const RECONNECTORS = Math.ceil(count / 5)
 
@@ -13,7 +16,7 @@ const arrivals = new Map<number, { at: number; first: number; last: number }>()
 
 function connect(fan: Fan, since: number) {
   return new Promise<void>((resolve, reject) => {
-    const socket = (fan.socket = new WebSocket(`${base.replace(/^http/, 'ws')}/ws?matchId=demo&since=${since}`))
+    const socket = (fan.socket = new WebSocket(`${bases[connections++ % bases.length]!.replace(/^http/, 'ws')}/ws?matchId=demo&since=${since}`))
     const openedAt = Date.now()
     socket.once('open', resolve).once('error', reject)
     socket.on('message', (data) => {

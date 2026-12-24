@@ -125,9 +125,11 @@ test('points arrive after the over, and the leaderboard is sent live', local, as
   }
   assert.equal((await call(`/api/matches/${id}/leaderboard`)).body.me, null)
 
-  for (let i = 0; i < 100 && messages.at(-1)?.type !== 'leaderboard'; i++) await wait(10)
-  assert.equal(messages.at(-1)!.leaderboard!.length, 3)
-  assert.equal(messages.filter((m) => m.type === 'leaderboard').length, 1)
+  // It can arrive before or after the last ball, because only balls are kept in order.
+  const boards = () => messages.filter((m) => m.type === 'leaderboard')
+  for (let i = 0; i < 300 && !boards().length; i++) await wait(10)
+  await wait(50)
+  assert.deepEqual(boards().map((m) => m.leaderboard!.length), [3])
   socket.close()
 })
 
