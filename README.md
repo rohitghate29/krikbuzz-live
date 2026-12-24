@@ -2,7 +2,7 @@
 
 A real-time cricket match centre. One Node service serves the API and the React app, with Postgres behind it.
 
-**Status:** phase 2 (accounts, scoring, always-live demo match). WebSockets come next.
+**Status:** phase 3 (accounts, scoring, always-live demo match, live WebSocket feed). The scoreboard screen comes next.
 
 ## Run it locally
 
@@ -34,6 +34,14 @@ npm test
 
 To test a deployed site instead of a local server, set `BASE_URL`. This creates a few accounts there and skips the tests that need direct database access.
 
+To check real-time delivery, give a site address, a number of fans and a number of seconds:
+
+```
+npm run load-test -- http://localhost:3000 50 30
+```
+
+It connects the fans to the demo match, drops a fifth of them partway through, reconnects them, and fails if anyone misses a ball or if fans receive a ball more than a second apart.
+
 ## Deploy on Railway
 
 1. Create a project from the GitHub repo and add a Postgres database.
@@ -54,6 +62,8 @@ To test a deployed site instead of a local server, set `BASE_URL`. This creates 
 | `GET /api/matches/:id/balls?since=<seq>` | Everyone | `{ balls }`, every stored ball after `seq`, in order |
 | `POST /api/matches/:id/simulate` | Admin | `{ action }` is `start` (default), `stop` or `ball`. Stopping `demo` is a 409 |
 
+**Live feed:** connect a WebSocket to `/ws?matchId=<id>&since=<seq>`. No login is needed. Every ball is a message with `"type": "ball"` and the same content as the `balls` endpoint. Without `since`, only new balls are sent. An unknown match is refused with 404 and a bad `since` with 400.
+
 Errors always look like `{ "error": "..." }`.
 
 ## Decisions
@@ -67,3 +77,12 @@ Errors always look like `{ "error": "..." }`.
 - The last four demo matches are kept. Older balls are deleted to stop the table growing without limit.
 - Overs and balls are numbered from 1. Runs in an over include extras.
 - Free hits, super overs, penalty runs and rain rules are not simulated. A tied match stays tied.
+
+## How a reconnecting fan gets missed balls
+
+1. The client reconnects with the `seq` of the last ball it saw.
+2. The server adds it to the match straight away, but holds back new balls for it.
+3. It sends every stored ball after that `seq`, in order, then the held-back ones, skipping any already sent.
+4. After that, balls go out live. If the server ever sees a jump in `seq`, it fills the gap from the database the same way.
+
+A fan whose connection is too slow to keep up is disconnected, so they cannot delay others, and can catch up by reconnecting.
