@@ -333,6 +333,58 @@ abbr {
   display: none;
 }
 
+.connection {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+
+.chance p {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chance p span:nth-child(2) {
+  color: var(--dim);
+}
+
+.chance-bar {
+  height: 0.5rem;
+  margin-top: 0.3rem;
+  overflow: hidden;
+  background: #6f86d6;
+  border-radius: 0.25rem;
+}
+
+.chance-bar span {
+  display: block;
+  height: 100%;
+  background: #4fae7c;
+  border-right: 2px solid var(--board);
+  transition: width 0.4s;
+}
+
+.missed {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+  margin-bottom: 0.75rem;
+  background: #fdf3dc;
+  border-radius: 8px;
+}
+
+.missed button {
+  flex-shrink: 0;
+}
+
 /* Tabs */
 
 .centre {
@@ -663,6 +715,10 @@ button.link {
 @media (prefers-reduced-motion: reduce) {
   .plate {
     animation: none;
+  }
+
+  .chance-bar span {
+    transition: none;
   }
 }
 

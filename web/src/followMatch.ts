@@ -1,5 +1,5 @@
 import type { Match } from '../../shared/cricket.ts'
-import { advance, dropOldestOver } from '../../shared/follow.ts'
+import { advance, dropOldestOver, whatYouMissed } from '../../shared/follow.ts'
 import type { BallMessage, ChatMessage, InningsSummary } from '../../shared/messages.ts'
 import type { LeaderboardEntry, LeaderboardMessage } from '../../shared/predictions.ts'
 import type { MatchDetail } from '../../server/matches.ts'
@@ -14,7 +14,17 @@ const SAVE_EVERY_MS = 5000
 export type LiveMatch =
   | { phase: 'loading' }
   | { phase: 'error' }
-  | { phase: 'ready'; connected: boolean; match: Match; balls: BallMessage[]; leaderboard: LeaderboardEntry[] | null }
+  | {
+      phase: 'ready'
+      connected: boolean
+      match: Match
+      balls: BallMessage[]
+      leaderboard: LeaderboardEntry[] | null
+      // What happened while the fan was away.
+      missed: string | null
+      // How long the latest live ball took to arrive, in ms.
+      delay: number | null
+    }
 
 /** Live messages that are passed on as they come, because they are not part of the score. */
 export type LiveEvent = ChatMessage | InningsSummary
@@ -29,6 +39,13 @@ export function followMatch(
   let balls: BallMessage[] = []
   let leaderboard: LeaderboardEntry[] | null = null
   let seq = 0
+  // The last ball seen before the fan went away. Null while they are watching.
+  let lastSeen: number | null = null
+  let missed: string | null = null
+  let missedTimer: number | undefined
+  let delay: number | null = null
+  let clockOffset: number | null = null
+  let openedAt = 0
   let isLive = false
   // True while showing the score saved on this phone, which has to be replaced and not just continued.
   let isSaved = false
@@ -48,7 +65,7 @@ export function followMatch(
   function emit() {
     emitTimer ??= window.setTimeout(() => {
       emitTimer = undefined
-      if (match) onChange({ phase: 'ready', connected, match, balls, leaderboard })
+      if (match) onChange({ phase: 'ready', connected, match, balls, leaderboard, missed, delay })
     }, 30)
   }
 
@@ -65,16 +82,56 @@ export function followMatch(
     }
   }
 
+  function savedSeq(): number | null {
+    try {
+      return JSON.parse(localStorage.getItem(saveKey) ?? 'null')?.balls.at(-1)?.seq ?? null
+    } catch {
+      return null
+    }
+  }
+
   function showSaved() {
     try {
       const saved = JSON.parse(localStorage.getItem(saveKey) ?? 'null')
       if (!saved) return
       match = saved.match as Match
       balls = saved.balls as BallMessage[]
+      lastSeen ??= balls.at(-1)?.seq ?? null
       isSaved = true
     } catch {
       localStorage.removeItem(saveKey)
     }
+  }
+
+  function goAway() {
+    lastSeen ??= seq || null
+  }
+
+  /** Tells a returning fan what they missed, once the missed balls have arrived. */
+  function comeBack() {
+    clearTimeout(missedTimer)
+    missedTimer = window.setTimeout(() => {
+      if (!connected || lastSeen === null || document.visibilityState === 'hidden') return
+      missed = whatYouMissed(match!, balls, lastSeen) ?? missed
+      lastSeen = null
+      emit()
+    }, 1000)
+  }
+
+  /** Compares clocks with the server. The quickest of a few requests gives the closest answer. */
+  async function readClock() {
+    let quickest = Infinity
+    let offset = 0
+    for (let i = 0; i < 5; i++) {
+      const start = Date.now()
+      const { now } = await api<{ now: number }>('/time')
+      const took = Date.now() - start
+      if (took < quickest) {
+        quickest = took
+        offset = now - (start + took / 2)
+      }
+    }
+    clockOffset = offset
   }
 
   async function load() {
@@ -91,6 +148,8 @@ export function followMatch(
     const current = ++attempt
     if (!match || isSaved) {
       try {
+        // The score from the last visit shows where this fan left off.
+        if (!match) lastSeen ??= savedSeq()
         const { detail, recent } = await load()
         if (current !== attempt) return
         match = detail.scorecard
@@ -111,6 +170,9 @@ export function followMatch(
     socket = ws
     ws.onopen = () => {
       connected = true
+      openedAt = Date.now()
+      comeBack()
+      if (clockOffset === null) readClock().catch(() => {})
       watchForSilence()
       emit()
     }
@@ -139,6 +201,10 @@ export function followMatch(
       return retryLater()
     }
     seq = message.seq
+    // Balls from just after connecting may be replayed ones, which are old on purpose.
+    if (clockOffset !== null && Date.now() - openedAt > 2000) {
+      delay = Math.max(0, Math.round(Date.now() + clockOffset - Date.parse(message.at)))
+    }
     balls = [...balls, message]
     if (balls.length > FEED_BALLS * 2) balls = dropOldestOver(balls)
     if (Date.now() - savedAt > SAVE_EVERY_MS) save()
@@ -162,6 +228,7 @@ export function followMatch(
   }
 
   function retryLater() {
+    goAway()
     disconnect()
     if (stopped) return
     emit()
@@ -176,7 +243,10 @@ export function followMatch(
   }
   // Phones pause pages in the background, so check as soon as the fan looks again.
   function onVisible() {
-    if (document.visibilityState === 'hidden') save()
+    if (document.visibilityState === 'hidden') {
+      save()
+      goAway()
+    } else comeBack()
     if (document.visibilityState === 'visible' && isLive && Date.now() - heardAt > SILENCE_MS) reconnectNow()
   }
 
@@ -187,11 +257,16 @@ export function followMatch(
 
   return {
     reconnectNow,
+    dismissMissed() {
+      missed = null
+      emit()
+    },
     stop() {
       stopped = true
       attempt++
       disconnect()
       clearTimeout(emitTimer)
+      clearTimeout(missedTimer)
       window.removeEventListener('online', reconnectNow)
       window.removeEventListener('offline', retryLater)
       document.removeEventListener('visibilitychange', onVisible)

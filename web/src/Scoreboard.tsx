@@ -1,6 +1,8 @@
 import { currentInnings, formatOvers, OVERS, runRate, target, type Match } from '../../shared/cricket.ts'
 import { describeBall, isSameOver } from '../../shared/follow.ts'
+import { winChance } from '../../shared/winChance.ts'
 import type { BallMessage } from '../../shared/messages.ts'
+import { useMemo } from 'react'
 import { Alerts } from './Alerts.tsx'
 import { BallMark } from './BallMark.tsx'
 
@@ -27,11 +29,12 @@ function announcement(match: Match, balls: BallMessage[]) {
   return ball.wicket ? `${describeBall(ball)}. ${score}` : `End of over ${ball.over}. ${score}`
 }
 
-type Props = { id: string; match: Match; balls: BallMessage[]; connected: boolean }
+type Props = { id: string; match: Match; balls: BallMessage[]; connected: boolean; delay: number | null }
 
-export function Scoreboard({ id, match, balls, connected }: Props) {
+export function Scoreboard({ id, match, balls, connected, delay }: Props) {
   const inn = currentInnings(match)
   const team = match.teams[inn.team]
+  const chance = useMemo(() => winChance(match), [match])
   const first = match.innings.length === 2 ? match.innings[0]! : null
   const goal = target(match)
   const ballsLeft = OVERS * 6 - inn.legalBalls
@@ -53,7 +56,10 @@ export function Scoreboard({ id, match, balls, connected }: Props) {
         <h1>
           {match.teams[0].name} v {match.teams[1].name}
         </h1>
-        <span className={connected ? 'pill' : 'pill pill-off'}>{connected ? 'Live' : 'Reconnecting'}</span>
+        <span className="connection">
+          {connected && delay !== null && <span title="Time from the ball being bowled to reaching you">{delay} ms</span>}
+          <span className={connected ? 'pill' : 'pill pill-off'}>{connected ? 'Live' : 'Reconnecting'}</span>
+        </span>
       </div>
 
       <div className="score">
@@ -89,6 +95,21 @@ export function Scoreboard({ id, match, balls, connected }: Props) {
       </div>
 
       <p className="chase">{chase}</p>
+
+      <div className="chance">
+        <p>
+          <span>
+            {match.teams[0].short} {chance}%
+          </span>
+          <span>Win chance</span>
+          <span>
+            {match.teams[1].short} {100 - chance}%
+          </span>
+        </p>
+        <div className="chance-bar" aria-hidden="true">
+          <span style={{ width: `${chance}%` }} />
+        </div>
+      </div>
 
       <div className="crease">
         <ul aria-label="Batting now">

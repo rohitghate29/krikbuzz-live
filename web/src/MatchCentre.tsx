@@ -59,7 +59,7 @@ export function MatchCentre({ id, user, onLogin }: { id: string; user: User | nu
     )
   }
 
-  const { match, balls, connected, leaderboard } = live
+  const { match, balls, connected, leaderboard, missed, delay } = live
   const innings = currentInnings(match)
 
   function onTabKey(event: KeyboardEvent) {
@@ -73,9 +73,17 @@ export function MatchCentre({ id, user, onLogin }: { id: string; user: User | nu
   return (
     <div className="centre">
       <div ref={watchBoard} className="board-area">
-        <Scoreboard id={id} match={match} balls={balls} connected={connected} />
+        <Scoreboard id={id} match={match} balls={balls} connected={connected} delay={delay} />
       </div>
       <div className="panels">
+        {missed && (
+          <aside className="missed" aria-label="While you were away">
+            <p role="status">{missed}</p>
+            <button type="button" className="link" onClick={() => following.current?.dismissMissed()}>
+              Got it
+            </button>
+          </aside>
+        )}
         <div className="tabbar">
           <div role="tablist" aria-label="Match details" onKeyDown={onTabKey}>
             {tabs.map((name, i) => (
