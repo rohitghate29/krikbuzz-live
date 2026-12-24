@@ -13,17 +13,14 @@ Needs Node 20.19 or newer to install. The project then runs on its own copy of N
 ```
 npm install
 npm run setup
-npm run db
+npm run all
 ```
 
-Leave `npm run db` running. In a second terminal:
+`npm run all` starts the database, builds the website and starts the app in one terminal. Ctrl+C stops everything, and a connection error or two while it stops is harmless. After the first time, `npm run all` is the only command needed.
 
-```
-npm run build
-npm start
-```
+To run the parts separately, use `npm run db` in one terminal, then `npm run build` and `npm start` in another.
 
-Open http://localhost:3000. For live reload, run `npm run dev` and `npm run dev:web` in two terminals and open http://localhost:5173.
+Open http://localhost:3000. For live reload, keep `npm run db` running, run `npm run dev` and `npm run dev:web` in two terminals and open http://localhost:5173.
 
 `npm run setup` writes `.env`, including the password for the local admin account.
 

@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "all": "node --env-file=.env scripts/run-all.ts",
     "setup": "node scripts/setup-env.ts",
     "db": "node scripts/dev-db.ts",
     "dev": "node --watch --env-file=.env server/index.ts",
