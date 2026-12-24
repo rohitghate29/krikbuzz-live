@@ -7,7 +7,7 @@ import { bowl, seedMatches, startSimulator } from '../server/simulator.ts'
 import { call, fan, local, pool } from './harness.ts'
 
 if (!local.skip) {
-  await pool.query('DELETE FROM matches')
+  await pool.query("DELETE FROM matches WHERE id IN ('demo', 'exhibition')")
   await seedMatches(pool)
 }
 
@@ -17,7 +17,7 @@ const assertNoGaps = (balls: BallMessage[]) =>
   balls.forEach((ball, i) => assert.equal(ball.seq, balls[0]!.seq + i))
 
 test('the demo match bowls at least every 3 seconds, across two server instances', async () => {
-  const stops = local.skip ? [] : [startSimulator(pool), startSimulator(pool)]
+  const stops = local.skip ? [] : [startSimulator(pool, () => {}), startSimulator(pool, () => {})]
   try {
     const from = (await call('/api/matches/demo')).body.match.lastSeq
     await new Promise((resolve) => setTimeout(resolve, 11_000))
