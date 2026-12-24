@@ -3,6 +3,7 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import jwt from 'jsonwebtoken'
 import type pg from 'pg'
 import { z } from 'zod'
+import { isBlocklisted } from './moderation.ts'
 import { hashPassword, verifyPassword } from './password.ts'
 
 export type User = { id: string; email: string; name: string; role: 'fan' | 'admin' }
@@ -84,6 +85,8 @@ export function createAuth(pool: pg.Pool, jwtSecret: string) {
 
   router.post('/signup', signupLimit, async (req, res) => {
     const input = Signup.parse(req.body)
+    // Names are shown in the chat and on the leaderboard.
+    if (isBlocklisted(input.name)) return void res.status(422).json({ error: 'Choose a different name' })
     const { rows } = await pool.query<User>(
       `INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3)
        ON CONFLICT (email) DO NOTHING RETURNING id, email, name, role`,

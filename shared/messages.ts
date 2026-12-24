@@ -21,3 +21,15 @@ export type BallMessage = Delivery & {
   result: string | null
   at: string
 }
+
+export const MAX_CHAT_LENGTH = 280
+
+export type ChatMessage = {
+  type: 'chat'
+  matchId: string
+  id: number
+  userId: string
+  name: string
+  text: string
+  at: string
+}

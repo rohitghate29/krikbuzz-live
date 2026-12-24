@@ -39,3 +39,12 @@ CREATE TABLE IF NOT EXISTS predictions (
   -- One prediction per fan per over. run_no is here because the demo match repeats.
   PRIMARY KEY (match_id, run_no, innings, over, user_id)
 );
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id         integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  match_id   text NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  text       text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS chat_messages_match ON chat_messages (match_id, id);

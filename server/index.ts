@@ -2,6 +2,7 @@ import { createApp } from './app.ts'
 import { seedAdmin } from './auth.ts'
 import { createPool, migrate, warmUp } from './db.ts'
 import { createHub } from './hub.ts'
+import { createLlm, providersFrom } from './llm.ts'
 import { announce } from './predictions.ts'
 import { seedMatches, startSimulator } from './simulator.ts'
 
@@ -15,8 +16,11 @@ await seedMatches(pool)
 await warmUp(pool)
 if (ADMIN_EMAIL && ADMIN_PASSWORD) await seedAdmin(pool, ADMIN_EMAIL, ADMIN_PASSWORD)
 
+const llm = createLlm(providersFrom(process.env))
+if (!llm) console.warn('No GROQ_API_KEY or GEMINI_API_KEY is set, so AI features are off')
+
 const hub = createHub(pool)
-const server = createApp(pool, JWT_SECRET, hub).listen(Number(PORT), (err) => {
+const server = createApp(pool, JWT_SECRET, hub, llm).listen(Number(PORT), (err) => {
   if (err) throw err
   console.log(`Krikbuzz Live on http://localhost:${PORT}`)
 })
