@@ -2,7 +2,7 @@
 
 A real-time cricket match centre. One Node service serves the API and the React app, with Postgres behind it.
 
-**Status:** phase 4 (accounts, scoring, always-live demo match, live WebSocket feed, match screen). Predictions come next.
+**Status:** phase 5 (accounts, scoring, always-live demo match, live WebSocket feed, match screen, predictions and leaderboard). Fan chat comes next.
 
 ## Run it locally
 
@@ -61,8 +61,11 @@ It connects the fans to the demo match, drops a fifth of them partway through, r
 | `GET /api/matches/:id` | Everyone | `{ match }` with the full scorecard |
 | `GET /api/matches/:id/balls?since=<seq>` | Everyone | `{ balls }`, every stored ball after `seq`, in order |
 | `POST /api/matches/:id/simulate` | Admin | `{ action }` is `start` (default), `stop` or `ball`. Stopping `demo` is a 409 |
+| `POST /api/matches/:id/predictions` | Logged in | `{ innings, over, bucket }` gives 201 `{ prediction }`, or 409 if the over has started or was already predicted |
+| `GET /api/matches/:id/predictions` | Logged in | `{ predictions }`, your last 20 |
+| `GET /api/matches/:id/leaderboard` | Everyone | `{ leaderboard, me }`, the top 100 and your own row if you are logged in |
 
-**Live feed:** connect a WebSocket to `/ws?matchId=<id>&since=<seq>`. No login is needed. Every ball is a message with `"type": "ball"` and the same content as the `balls` endpoint. Without `since`, only new balls are sent. An unknown match is refused with 404 and a bad `since` with 400.
+**Live feed:** connect a WebSocket to `/ws?matchId=<id>&since=<seq>`. No login is needed. Every ball is a message with `"type": "ball"` and the same content as the `balls` endpoint. After each over there is also a message with `"type": "leaderboard"` and the top ten. Without `since`, only new balls are sent. An unknown match is refused with 404 and a bad `since` with 400.
 
 Errors always look like `{ "error": "..." }`.
 
@@ -80,6 +83,18 @@ Errors always look like `{ "error": "..." }`.
 - The browser reconnects after 0.5 to 15 seconds, at random so fans do not all return at once. It also reconnects if a live match goes quiet for 8 seconds, because a dead mobile connection often gives no error.
 - Screen readers hear wickets, ends of overs and results only. Reading out every ball would never stop.
 - Free hits, super overs, penalty runs and rain rules are not simulated. A tied match stays tied.
+
+## Prediction rules
+
+- Buckets are `0-5`, `6-10` and `11+`. All runs in the over count, extras included.
+- 10 points for the right bucket, 3 for the one beside it, on either side.
+- An over locks at its first delivery, even a wide. Any later over can be predicted, though the app only offers the next one.
+- One prediction per fan per over, enforced by the database. It cannot be changed.
+- If the innings ends partway through an over, the over is scored on the runs it had. An over that is never bowled gives no points.
+- When the match repeats, the same over can be predicted again, and points add up across matches.
+- Over 1 of a new match only opens for the 2.5 seconds after a result, because the demo has no breaks.
+
+Why there is no lock race: a ball is shown to fans only after it is saved, and a prediction is accepted only if the saved match says its over has not started. So nobody can predict an over after seeing any of it.
 
 ## How a reconnecting fan gets missed balls
 
