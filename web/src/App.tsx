@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { User } from '../../server/auth.ts'
 import { ApiError, api, clearToken, getToken } from './api.ts'
 import { AuthForm } from './AuthForm.tsx'
+import { MatchCentre } from './MatchCentre.tsx'
 
 type Session = { status: 'loading' } | { status: 'guest' } | { status: 'error'; message: string } | { status: 'in'; user: User }
 
 export function App() {
   const [session, setSession] = useState<Session>(getToken() ? { status: 'loading' } : { status: 'guest' })
+  const dialog = useRef<HTMLDialogElement>(null)
 
   async function restore() {
     setSession({ status: 'loading' })
@@ -50,25 +52,36 @@ export function App() {
             </button>
           </div>
         )}
+        {session.status === 'loading' && <span role="status">Loading your account…</span>}
+        {session.status === 'guest' && (
+          <button type="button" className="quiet" onClick={() => dialog.current?.showModal()}>
+            Log in
+          </button>
+        )}
+        {session.status === 'error' && (
+          <button type="button" className="quiet" title={session.message} onClick={() => void restore()}>
+            Retry login
+          </button>
+        )}
       </header>
 
       <main>
-        <section className="match" aria-labelledby="match-title">
-          <h1 id="match-title">The scoreboard is on its way</h1>
-          <p>Soon you will be able to follow the demo match here, ball by ball.</p>
-        </section>
-
-        {session.status === 'loading' && <p role="status">Loading your account…</p>}
-        {session.status === 'error' && (
-          <div className="notice" role="alert">
-            <p>{session.message}</p>
-            <button type="button" onClick={() => void restore()}>
-              Try again
-            </button>
-          </div>
-        )}
-        {session.status === 'guest' && <AuthForm onDone={(user) => setSession({ status: 'in', user })} />}
+        <MatchCentre id="demo" />
       </main>
+
+      <dialog ref={dialog} aria-labelledby="auth-title">
+        <button type="button" className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
+          ×
+        </button>
+        {session.status === 'guest' && (
+          <AuthForm
+            onDone={(user) => {
+              dialog.current?.close()
+              setSession({ status: 'in', user })
+            }}
+          />
+        )}
+      </dialog>
     </>
   )
 }

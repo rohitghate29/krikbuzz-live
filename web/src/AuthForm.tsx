@@ -24,7 +24,7 @@ export function AuthForm({ onDone }: { onDone: (user: User) => void }) {
   }
 
   return (
-    <section className="auth" aria-labelledby="auth-title">
+    <section className="auth">
       <h2 id="auth-title">{signup ? 'Create your account' : 'Log in to play along'}</h2>
       <p>You need an account to predict overs and chat. Watching is open to everyone.</p>
       <form onSubmit={submit}>
