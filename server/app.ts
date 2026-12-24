@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler } from 'express'
 import type pg from 'pg'
 import { ZodError } from 'zod'
 import { createAuth } from './auth.ts'
+import type { Hub } from './hub.ts'
 import { createMatches } from './matches.ts'
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
@@ -16,7 +17,7 @@ const handleError: ErrorRequestHandler = (err, _req, res, next) => {
   res.status(500).json({ error: 'Something went wrong. Try again.' })
 }
 
-export function createApp(pool: pg.Pool, jwtSecret: string) {
+export function createApp(pool: pg.Pool, jwtSecret: string, hub: Hub) {
   const app = express()
   const auth = createAuth(pool, jwtSecret)
 
@@ -38,7 +39,7 @@ export function createApp(pool: pg.Pool, jwtSecret: string) {
     res.json({ status: 'ok' })
   })
   app.use('/api/auth', auth.router)
-  app.use('/api/matches', createMatches(pool, auth))
+  app.use('/api/matches', createMatches(pool, auth, hub))
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
   })

@@ -100,12 +100,13 @@ export async function bowl(pool: pg.Pool, matchId?: string): Promise<BallMessage
   }
 }
 
-export function startSimulator(pool: pg.Pool) {
+export function startSimulator(pool: pg.Pool, onBall: (ball: BallMessage) => void) {
   let stopped = false
   async function run() {
     while (!stopped) {
       try {
-        while (!stopped && (await bowl(pool)));
+        let ball: BallMessage | null
+        while (!stopped && (ball = await bowl(pool))) onBall(ball)
       } catch (err) {
         console.error('Could not bowl a ball, will retry:', err)
       }

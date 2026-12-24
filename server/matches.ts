@@ -4,12 +4,12 @@ import { z } from 'zod'
 import { currentInnings, formatOvers, runRate, target, type Match } from '../shared/cricket.ts'
 import type { Auth } from './auth.ts'
 import { DEMO_ID } from './fixtures.ts'
+import type { Hub } from './hub.ts'
 import { bowl } from './simulator.ts'
+import { Since } from './validation.ts'
 
 type MatchRow = { id: string; running: boolean; last_seq: number; state: Match }
 
-// A Postgres integer cannot hold more than this.
-const Since = z.coerce.number('since must be a number').int('since must be a whole number').min(0).max(2 ** 31 - 1)
 const Simulate = z.object({
   action: z.enum(['start', 'stop', 'ball'], 'action must be start, stop or ball').default('start'),
 })
@@ -35,7 +35,7 @@ function summary({ id, running, last_seq, state }: MatchRow) {
   }
 }
 
-export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth) {
+export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth, hub: Hub) {
   const router = Router()
   const find = async (id: unknown) =>
     (await pool.query<MatchRow>('SELECT id, running, last_seq, state FROM matches WHERE id = $1', [id])).rows[0]
@@ -56,7 +56,7 @@ export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth
   })
 
   router.get('/:id/balls', async (req, res) => {
-    const since = Since.parse(req.query.since ?? 0)
+    const since = Since.parse(req.query.since) ?? 0
     if (!(await find(req.params.id))) return void res.status(404).json(notFound)
     const { rows } = await pool.query('SELECT message FROM balls WHERE match_id = $1 AND seq > $2 ORDER BY seq', [
       req.params.id,
@@ -72,8 +72,10 @@ export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth
     if (action === 'stop' && id === DEMO_ID) {
       return void res.status(409).json({ error: 'The demo match is always live and cannot be stopped' })
     }
-    if (action === 'ball') await bowl(pool, id)
-    else await pool.query('UPDATE matches SET running = $2 WHERE id = $1', [id, action === 'start'])
+    if (action === 'ball') {
+      const ball = await bowl(pool, id)
+      if (ball) hub.publish(ball)
+    } else await pool.query('UPDATE matches SET running = $2 WHERE id = $1', [id, action === 'start'])
     res.json({ match: summary((await find(id))!) })
   })
 
