@@ -305,6 +305,34 @@ abbr {
   background: var(--ball);
 }
 
+.saved {
+  font-size: 0.9rem;
+  color: #f0c35b;
+}
+
+.alerts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--dim);
+}
+
+.alerts button {
+  padding: 0.35rem 0.8rem;
+  color: var(--chalk);
+}
+
+.alerts p {
+  flex-basis: 100%;
+  color: #f0c35b;
+}
+
+.alerts p:empty {
+  display: none;
+}
+
 /* Tabs */
 
 .centre {
@@ -780,4 +808,16 @@ button.link {
   padding: 0.8rem 0;
   overflow-wrap: anywhere;
   border-top: 1px solid var(--line);
+}
+
+.mic {
+  color: var(--outfield);
+  background: none;
+  border: 1px solid var(--outfield);
+}
+
+.mic.listening {
+  color: #fff;
+  background: var(--ball);
+  border-color: var(--ball);
 }

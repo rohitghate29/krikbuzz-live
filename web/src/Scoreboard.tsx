@@ -1,6 +1,7 @@
 import { currentInnings, formatOvers, OVERS, runRate, target, type Match } from '../../shared/cricket.ts'
 import { describeBall, isSameOver } from '../../shared/follow.ts'
 import type { BallMessage } from '../../shared/messages.ts'
+import { Alerts } from './Alerts.tsx'
 import { BallMark } from './BallMark.tsx'
 
 /** Digits on hanging number plates, like a hand-worked scoreboard. A plate drops in when it changes. */
@@ -26,7 +27,9 @@ function announcement(match: Match, balls: BallMessage[]) {
   return ball.wicket ? `${describeBall(ball)}. ${score}` : `End of over ${ball.over}. ${score}`
 }
 
-export function Scoreboard({ match, balls, connected }: { match: Match; balls: BallMessage[]; connected: boolean }) {
+type Props = { id: string; match: Match; balls: BallMessage[]; connected: boolean }
+
+export function Scoreboard({ id, match, balls, connected }: Props) {
   const inn = currentInnings(match)
   const team = match.teams[inn.team]
   const first = match.innings.length === 2 ? match.innings[0]! : null
@@ -135,7 +138,14 @@ export function Scoreboard({ match, balls, connected }: { match: Match; balls: B
           </ol>
         </div>
       )}
+      {!connected && last && (
+        <p className="saved">
+          Score from {new Date(last.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. It will update
+          when you are back online.
+        </p>
+      )}
       {lastResult && <p className="last-result">Last match: {lastResult}</p>}
+      <Alerts id={id} />
       <p className="sr-only" role="status">
         {connected ? announcement(match, balls) : 'Connection lost. Reconnecting.'}
       </p>

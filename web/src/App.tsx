@@ -29,6 +29,14 @@ export function App() {
     if (getToken()) void restore()
   }, [])
 
+  const failed = session.status === 'error'
+  useEffect(() => {
+    if (!failed) return
+    const retry = () => void restore()
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [failed])
+
   return (
     <>
       <header className="topbar">

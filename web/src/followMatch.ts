@@ -9,6 +9,7 @@ const FEED_BALLS = 90
 // The live match bowls every 2.5 seconds, so this much silence means the connection is dead.
 const SILENCE_MS = 8000
 const MAX_RETRY_MS = 15_000
+const SAVE_EVERY_MS = 5000
 
 export type LiveMatch =
   | { phase: 'loading' }
@@ -26,6 +27,9 @@ export function followMatch(
   let leaderboard: LeaderboardEntry[] | null = null
   let seq = 0
   let isLive = false
+  // True while showing the score saved on this phone, which has to be replaced and not just continued.
+  let isSaved = false
+  let savedAt = 0
   let connected = false
   let socket: WebSocket | undefined
   let attempts = 0
@@ -45,6 +49,31 @@ export function followMatch(
     }, 30)
   }
 
+  const saveKey = `krikbuzz.saved.${id}`
+
+  /** Keeps the latest score on the phone, for opening the app with no network. */
+  function save() {
+    if (!match || isSaved) return
+    savedAt = Date.now()
+    try {
+      localStorage.setItem(saveKey, JSON.stringify({ match, balls: balls.slice(-FEED_BALLS) }))
+    } catch {
+      // Storage is full or turned off. The live score still works.
+    }
+  }
+
+  function showSaved() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(saveKey) ?? 'null')
+      if (!saved) return
+      match = saved.match as Match
+      balls = saved.balls as BallMessage[]
+      isSaved = true
+    } catch {
+      localStorage.removeItem(saveKey)
+    }
+  }
+
   async function load() {
     const { match: detail } = await api<{ match: MatchDetail }>(`/matches/${id}`)
     const from = Math.max(0, detail.lastSeq - FEED_BALLS)
@@ -57,7 +86,7 @@ export function followMatch(
   async function connect() {
     disconnect()
     const current = ++attempt
-    if (!match) {
+    if (!match || isSaved) {
       try {
         const { detail, recent } = await load()
         if (current !== attempt) return
@@ -65,10 +94,13 @@ export function followMatch(
         seq = detail.lastSeq
         isLive = detail.status === 'live'
         balls = recent
+        isSaved = false
+        save()
       } catch (err) {
         if (current !== attempt) return
         console.warn('Could not load the match:', err)
-        onChange({ phase: 'error' })
+        if (!match) showSaved()
+        if (!match) onChange({ phase: 'error' })
         return retryLater()
       }
     }
@@ -106,6 +138,7 @@ export function followMatch(
     seq = message.seq
     balls = [...balls, message]
     if (balls.length > FEED_BALLS * 2) balls = dropOldestOver(balls)
+    if (Date.now() - savedAt > SAVE_EVERY_MS) save()
     emit()
   }
 
@@ -140,6 +173,7 @@ export function followMatch(
   }
   // Phones pause pages in the background, so check as soon as the fan looks again.
   function onVisible() {
+    if (document.visibilityState === 'hidden') save()
     if (document.visibilityState === 'visible' && isLive && Date.now() - heardAt > SILENCE_MS) reconnectNow()
   }
 

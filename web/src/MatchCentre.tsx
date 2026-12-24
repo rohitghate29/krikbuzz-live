@@ -70,7 +70,7 @@ export function MatchCentre({ id, user, onLogin }: { id: string; user: User | nu
   return (
     <div className="centre">
       <div ref={watchBoard} className="board-area">
-        <Scoreboard match={match} balls={balls} connected={connected} />
+        <Scoreboard id={id} match={match} balls={balls} connected={connected} />
       </div>
       <div className="panels">
         <div className="tabbar">
