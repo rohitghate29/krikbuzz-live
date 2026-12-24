@@ -5,6 +5,7 @@ import { after } from 'node:test'
 import type pg from 'pg'
 import { newMatch } from '../shared/cricket.ts'
 import { createApp } from '../server/app.ts'
+import type { Llm } from '../server/llm.ts'
 import { createPool, migrate } from '../server/db.ts'
 import { fixtures } from '../server/fixtures.ts'
 import { createHub, type Hub } from '../server/hub.ts'
@@ -13,6 +14,9 @@ import { createHub, type Hub } from '../server/hub.ts'
 const { BASE_URL, TEST_DATABASE_URL } = process.env
 export const local = { skip: BASE_URL ? 'needs direct database access' : false }
 export const secret = 'test-secret-that-is-long-enough-to-use'
+
+// Stands in for the AI. A test can replace it to choose the answer or make it fail.
+export const fakeAi: { answer: Llm } = { answer: async () => ({ abusive: false }) as never }
 
 export let pool: pg.Pool
 export let hub: Hub
@@ -24,7 +28,7 @@ if (!base) {
   if (!TEST_DATABASE_URL) throw new Error('Set TEST_DATABASE_URL or BASE_URL')
   pool = createPool(TEST_DATABASE_URL)
   await Promise.all([migrate(pool), migrate(pool)])
-  server = createApp(pool, secret, (hub = createHub(pool))).listen(0)
+  server = createApp(pool, secret, (hub = createHub(pool)), (request) => fakeAi.answer(request)).listen(0)
   hub.attach(server)
   await new Promise((resolve) => server!.once('listening', resolve))
   base = `http://localhost:${(server.address() as AddressInfo).port}`
