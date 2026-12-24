@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import type { ChatMessage } from '../../shared/messages.ts'
 import { currentInnings, formatOvers } from '../../shared/cricket.ts'
 import type { User } from '../../server/auth.ts'
 import { Ask } from './Ask.tsx'
 import { BallFeed } from './BallFeed.tsx'
 import { Chat } from './Chat.tsx'
-import { followMatch, type LiveMatch } from './followMatch.ts'
+import { followMatch, type LiveEvent, type LiveMatch } from './followMatch.ts'
+import { InningsSummary } from './InningsSummary.tsx'
 import { Predict } from './Predict.tsx'
 import { Scoreboard } from './Scoreboard.tsx'
 import { Scorecard } from './Scorecard.tsx'
+
+/** Calls back with each live event until the returned function is called. */
+export type OnEvent = (listener: (event: LiveEvent) => void) => () => void
 
 const tabs = ['Balls', 'Predict', 'Chat', 'Ask', 'Scorecard'] as const
 
@@ -25,14 +28,14 @@ export function MatchCentre({ id, user, onLogin }: { id: string; user: User | nu
   }, [])
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([])
 
-  const chatListeners = useRef(new Set<(message: ChatMessage) => void>())
-  const onChat = useCallback((listener: (message: ChatMessage) => void) => {
-    chatListeners.current.add(listener)
-    return () => void chatListeners.current.delete(listener)
+  const listeners = useRef(new Set<(event: LiveEvent) => void>())
+  const onEvent = useCallback<OnEvent>((listener) => {
+    listeners.current.add(listener)
+    return () => void listeners.current.delete(listener)
   }, [])
 
   useEffect(() => {
-    const tellListeners = (message: ChatMessage) => chatListeners.current.forEach((listener) => listener(message))
+    const tellListeners = (event: LiveEvent) => listeners.current.forEach((listener) => listener(event))
     const follow = (following.current = followMatch(id, setLive, tellListeners))
     return follow.stop
   }, [id])
@@ -99,13 +102,14 @@ export function MatchCentre({ id, user, onLogin }: { id: string; user: User | nu
           </span>
         </div>
         <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" tabIndex={0} hidden={tab !== 0}>
+          <InningsSummary id={id} connected={connected} onEvent={onEvent} />
           <BallFeed match={match} balls={balls} />
         </div>
         <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" tabIndex={0} hidden={tab !== 1}>
           <Predict id={id} match={match} connected={connected} liveLeaderboard={leaderboard} user={user} onLogin={onLogin} />
         </div>
         <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" tabIndex={0} hidden={tab !== 2}>
-          <Chat id={id} connected={connected} onChat={onChat} isOpen={tab === 2} user={user} onLogin={onLogin} />
+          <Chat id={id} connected={connected} onEvent={onEvent} isOpen={tab === 2} user={user} onLogin={onLogin} />
         </div>
         <div role="tabpanel" id="panel-3" aria-labelledby="tab-3" tabIndex={0} hidden={tab !== 3}>
           <Ask id={id} user={user} onLogin={onLogin} />

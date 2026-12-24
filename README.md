@@ -2,7 +2,7 @@
 
 A real-time cricket match centre. One Node service serves the API and the React app, with Postgres behind it.
 
-**Status:** phase 8. All mandatory features and the three bonus ones (voice, offline app, wicket alerts) are built: accounts, scoring, the always-live demo match, live WebSocket feed, match screen, predictions, leaderboard, fan chat, AI commentary and "Ask the match".
+**Status:** phase 9. All mandatory features, both good-to-have ones (two server instances with Redis, AI innings summaries) and the three bonus ones (voice, offline app, wicket alerts) are built: accounts, scoring, the always-live demo match, live WebSocket feed, match screen, predictions, leaderboard, fan chat, AI commentary and "Ask the match".
 
 ## Run it locally
 
@@ -34,13 +34,15 @@ npm test
 
 To test a deployed site instead of a local server, set `BASE_URL`. This creates a few accounts there and skips the tests that need direct database access.
 
+The two-instance tests use a small stand-in for Redis, or real Redis if `TEST_REDIS_URL` is set, as it is in CI.
+
 To check real-time delivery, give a site address, a number of fans and a number of seconds:
 
 ```
 npm run load-test -- http://localhost:3000 50 30
 ```
 
-It connects the fans to the demo match, drops a fifth of them partway through, reconnects them, and fails if anyone misses a ball or if fans receive a ball more than a second apart.
+Several addresses separated by commas spread the fans over several instances. It connects the fans to the demo match, drops a fifth of them partway through, reconnects them, and fails if anyone misses a ball or if fans receive a ball more than a second apart.
 
 To check the real AI, put a key in `.env` and run `npm run ai-check -- moderation`, `-- ask` or `-- commentary`. Each takes one to two minutes per provider, to stay inside free limits. The other tests use a stand-in for the AI, so they need no key.
 
@@ -50,7 +52,8 @@ To check the real AI, put a key in `.env` and run `npm run ai-check -- moderatio
 2. On the web service, set `DATABASE_URL` to `${{Postgres.DATABASE_URL}}`, and `JWT_SECRET` to a random string of at least 32 characters.
 3. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the admin account.
 4. Set `GROQ_API_KEY`, `GEMINI_API_KEY` or both to turn on the AI features.
-5. Generate a public domain, then open `/api/health`.
+5. To run more than one instance, add a Redis database, set `REDIS_URL` to `${{Redis.REDIS_URL}}`, and raise the number of replicas.
+6. Generate a public domain, then open `/api/health`.
 
 ## API
 
@@ -73,8 +76,9 @@ To check the real AI, put a key in `.env` and run `npm run ai-check -- moderatio
 | `GET /api/push/key` | Everyone | `{ key }`, needed by the browser to subscribe |
 | `POST /api/matches/:id/alerts` | Everyone | A browser push subscription. Turns on wicket alerts for 3 hours |
 | `POST /api/matches/:id/alerts/stop` | Everyone | `{ endpoint }` turns them off |
+| `GET /api/matches/:id/summaries` | Everyone | `{ summaries }`, the last four finished innings |
 
-**Live feed:** connect a WebSocket to `/ws?matchId=<id>&since=<seq>`. No login is needed. Every ball is a message with `"type": "ball"` and the same content as the `balls` endpoint. After each over there is also a message with `"type": "leaderboard"` and the top ten. Chat arrives as `"type": "chat"`. Without `since`, only new balls are sent. An unknown match is refused with 404 and a bad `since` with 400.
+**Live feed:** connect a WebSocket to `/ws?matchId=<id>&since=<seq>`. No login is needed. Every ball is a message with `"type": "ball"` and the same content as the `balls` endpoint. After each over there is also a message with `"type": "leaderboard"` and the top ten. Chat arrives as `"type": "chat"` and innings summaries as `"type": "summary"`. Without `since`, only new balls are sent. An unknown match is refused with 404 and a bad `since` with 400.
 
 Errors always look like `{ "error": "..." }`.
 
@@ -125,6 +129,19 @@ The AI never writes a number or a name that fans see.
 Saved lines are reused because the demo bowls about 34,000 balls a day, more than free AI limits allow. A new database takes several minutes to collect its lines. Until then, and if there is no AI key, balls get a plain sentence instead, marked `"commentaryBy": "template"`.
 
 The word check cannot catch every invented detail, such as "a clean strike". It does guarantee that no score or statistic comes from the AI.
+
+**Innings summaries**
+
+1. The server writes the possible highlights from the scorecard, with every number.
+2. The AI picks the best three and writes one headline. The headline is refused if it has a number, a player's name, or a claim such as a record or a partnership. After two refusals, a plain headline is used.
+
+## Running more than one instance
+
+- Any instance can bowl the next ball. A database lock makes sure each ball is bowled once.
+- Balls, chat, leaderboards and summaries go to the other instances through Redis.
+- Balls do not depend on Redis. Each instance also checks the database once a second, so if Redis is down, fans get every ball up to about a second later. Chat and leaderboards from the other instance are missed until Redis returns.
+- Chat and Ask limits are kept in Postgres, so they are shared. Limits on login and sign-up attempts are counted per instance.
+- Plain WebSockets need no sticky sessions, and a fan can reconnect to any instance.
 
 ## Chat moderation
 

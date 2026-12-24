@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { MAX_CHAT_LENGTH, type ChatMessage } from '../../shared/messages.ts'
 import type { User } from '../../server/auth.ts'
 import { api } from './api.ts'
+import type { OnEvent } from './MatchCentre.tsx'
 
 const KEEP = 200
 
 type Props = {
   id: string
   connected: boolean
-  // Calls back with each live message until the returned function is called.
-  onChat: (listener: (message: ChatMessage) => void) => () => void
+  onEvent: OnEvent
   isOpen: boolean
   user: User | null
   onLogin: () => void
@@ -21,7 +21,7 @@ function merge(old: ChatMessage[], added: ChatMessage[]) {
   return [...byId.values()].sort((a, b) => a.id - b.id).slice(-KEEP)
 }
 
-export function Chat({ id, connected, onChat, isOpen, user, onLogin }: Props) {
+export function Chat({ id, connected, onEvent, isOpen, user, onLogin }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [text, setText] = useState('')
@@ -31,7 +31,7 @@ export function Chat({ id, connected, onChat, isOpen, user, onLogin }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const followsNewest = useRef(true)
 
-  useEffect(() => onChat((message) => setMessages((old) => merge(old, [message]))), [onChat])
+  useEffect(() => onEvent((event) => event.type === 'chat' && setMessages((old) => merge(old, [event]))), [onEvent])
 
   // Runs again after a lost connection, to pick up what was said meanwhile.
   useEffect(() => {
