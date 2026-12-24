@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import type { ChatMessage } from '../../shared/messages.ts'
 import { currentInnings, formatOvers } from '../../shared/cricket.ts'
 import type { User } from '../../server/auth.ts'
+import { Ask } from './Ask.tsx'
 import { BallFeed } from './BallFeed.tsx'
 import { Chat } from './Chat.tsx'
 import { followMatch, type LiveMatch } from './followMatch.ts'
@@ -9,7 +10,7 @@ import { Predict } from './Predict.tsx'
 import { Scoreboard } from './Scoreboard.tsx'
 import { Scorecard } from './Scorecard.tsx'
 
-const tabs = ['Balls', 'Predict', 'Chat', 'Scorecard'] as const
+const tabs = ['Balls', 'Predict', 'Chat', 'Ask', 'Scorecard'] as const
 
 export function MatchCentre({ id, user, onLogin }: { id: string; user: User | null; onLogin: () => void }) {
   const [live, setLive] = useState<LiveMatch>({ phase: 'loading' })
@@ -107,6 +108,9 @@ export function MatchCentre({ id, user, onLogin }: { id: string; user: User | nu
           <Chat id={id} connected={connected} onChat={onChat} isOpen={tab === 2} user={user} onLogin={onLogin} />
         </div>
         <div role="tabpanel" id="panel-3" aria-labelledby="tab-3" tabIndex={0} hidden={tab !== 3}>
+          <Ask id={id} user={user} onLogin={onLogin} />
+        </div>
+        <div role="tabpanel" id="panel-4" aria-labelledby="tab-4" tabIndex={0} hidden={tab !== 4}>
           <Scorecard match={match} />
         </div>
       </div>

@@ -111,7 +111,7 @@ export function Chat({ id, connected, onChat, isOpen, user, onLogin }: Props) {
         {error}
       </p>
       {user ? (
-        <form onSubmit={send}>
+        <form className="inline-form" onSubmit={send}>
           <label className="sr-only" htmlFor="chat-text">
             Your message
           </label>
