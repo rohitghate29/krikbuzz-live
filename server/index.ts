@@ -2,6 +2,7 @@ import { createApp } from './app.ts'
 import { seedAdmin } from './auth.ts'
 import { createPool, migrate, warmUp } from './db.ts'
 import { createHub } from './hub.ts'
+import { announce } from './predictions.ts'
 import { seedMatches, startSimulator } from './simulator.ts'
 
 const { DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, PORT = '3000' } = process.env
@@ -21,7 +22,7 @@ const server = createApp(pool, JWT_SECRET, hub).listen(Number(PORT), (err) => {
 })
 
 hub.attach(server)
-const stopSimulator = startSimulator(pool, hub.publish)
+const stopSimulator = startSimulator(pool, (ball) => announce(pool, hub, ball))
 
 process.once('SIGTERM', () => {
   hub.close()

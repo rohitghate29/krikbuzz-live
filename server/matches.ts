@@ -5,6 +5,7 @@ import { currentInnings, formatOvers, runRate, target, type Match } from '../sha
 import type { Auth } from './auth.ts'
 import { DEMO_ID } from './fixtures.ts'
 import type { Hub } from './hub.ts'
+import { announce } from './predictions.ts'
 import { bowl } from './simulator.ts'
 import { Since } from './validation.ts'
 
@@ -77,7 +78,7 @@ export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth
     }
     if (action === 'ball') {
       const ball = await bowl(pool, id)
-      if (ball) hub.publish(ball)
+      if (ball) await announce(pool, hub, ball)
     } else await pool.query('UPDATE matches SET running = $2 WHERE id = $1', [id, action === 'start'])
     res.json({ match: summary((await find(id))!) })
   })

@@ -5,6 +5,7 @@ import { ZodError } from 'zod'
 import { createAuth } from './auth.ts'
 import type { Hub } from './hub.ts'
 import { createMatches } from './matches.ts'
+import { createPredictions } from './predictions.ts'
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
 
@@ -39,7 +40,7 @@ export function createApp(pool: pg.Pool, jwtSecret: string, hub: Hub) {
     res.json({ status: 'ok' })
   })
   app.use('/api/auth', auth.router)
-  app.use('/api/matches', createMatches(pool, auth, hub))
+  app.use('/api/matches', createMatches(pool, auth, hub), createPredictions(pool, auth))
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
   })

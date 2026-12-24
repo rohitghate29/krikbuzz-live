@@ -25,3 +25,17 @@ CREATE TABLE IF NOT EXISTS balls (
   message  jsonb NOT NULL,
   PRIMARY KEY (match_id, seq)
 );
+
+CREATE TABLE IF NOT EXISTS predictions (
+  match_id  text NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  run_no    integer NOT NULL,
+  innings   integer NOT NULL,
+  over      integer NOT NULL,
+  user_id   uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  bucket    text NOT NULL,
+  -- Both stay null if the over is never bowled.
+  over_runs integer,
+  points    integer,
+  -- One prediction per fan per over. run_no is here because the demo match repeats.
+  PRIMARY KEY (match_id, run_no, innings, over, user_id)
+);

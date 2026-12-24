@@ -35,8 +35,9 @@ export function createAuth(pool: pg.Pool, jwtSecret: string) {
     user,
   })
 
+  // Finds out who is asking, if anyone.
   // The role is read from the database each time, so removing an admin takes effect at once.
-  const requireUser: RequestHandler = async (req, res, next) => {
+  const identify: RequestHandler = async (req, _res, next) => {
     const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1]
     let id: string | undefined
     try {
@@ -48,9 +49,14 @@ export function createAuth(pool: pg.Pool, jwtSecret: string) {
       const { rows } = await pool.query<User>('SELECT id, email, name, role FROM users WHERE id = $1', [id])
       req.user = rows[0]
     }
-    if (!req.user) return void res.status(401).json({ error: 'Log in to continue' })
     next()
   }
+
+  const requireUser: RequestHandler = (req, res, next) =>
+    identify(req, res, () => {
+      if (!req.user) return void res.status(401).json({ error: 'Log in to continue' })
+      next()
+    })
 
   // Use after requireUser.
   const requireAdmin: RequestHandler = (req, res, next) => {
@@ -103,7 +109,7 @@ export function createAuth(pool: pg.Pool, jwtSecret: string) {
     res.json({ user: req.user })
   })
 
-  return { router, requireUser, requireAdmin }
+  return { router, identify, requireUser, requireAdmin }
 }
 
 export type Auth = ReturnType<typeof createAuth>

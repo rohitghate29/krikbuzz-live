@@ -26,11 +26,15 @@ export function createHub(pool: pg.Pool) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 })
   const rooms = new Map<string, Set<Client>>()
 
+  function deliver(socket: WebSocket, data: string) {
+    if (socket.readyState !== WebSocket.OPEN) return
+    if (socket.bufferedAmount > MAX_BUFFERED) return socket.terminate()
+    socket.send(data)
+  }
+
   function send(client: Client, { seq, data }: Outgoing) {
     client.lastSeq = seq
-    if (client.socket.readyState !== WebSocket.OPEN) return
-    if (client.socket.bufferedAmount > MAX_BUFFERED) return client.socket.terminate()
-    client.socket.send(data)
+    deliver(client.socket, data)
   }
 
   /** Sends everything stored after the client's last ball, then the balls that arrived meanwhile. */
@@ -67,6 +71,12 @@ export function createHub(pool: pg.Pool) {
       // A ball was missed on the way here. The database has it.
       else if (ball.seq > client.lastSeq) void catchUp(client)
     }
+  }
+
+  /** Sends anything that is not a ball. It is not stored, so a fan who is away misses it. */
+  function broadcast(message: { type: string; matchId: string }) {
+    const data = JSON.stringify(message)
+    for (const { socket } of rooms.get(message.matchId) ?? []) deliver(socket, data)
   }
 
   function join(socket: WebSocket, matchId: string, since: number) {
@@ -118,6 +128,7 @@ export function createHub(pool: pg.Pool) {
 
   return {
     publish,
+    broadcast,
     attach(server: Server) {
       server.on('upgrade', upgrade)
     },

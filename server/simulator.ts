@@ -3,6 +3,7 @@ import { applyBall, currentInnings, formatOvers, isLegal, newMatch, runRate, tar
 import type { BallMessage } from '../shared/messages.ts'
 import { DEMO_ID, fixtures } from './fixtures.ts'
 import { nextDelivery } from './generator.ts'
+import { scoreOver } from './predictions.ts'
 
 const BALL_EVERY = '2.5 seconds'
 const POLL_MS = 200
@@ -86,6 +87,7 @@ export async function bowl(pool: pg.Pool, matchId?: string): Promise<BallMessage
       message.runNo,
       message,
     ])
+    await scoreOver(db, match, message)
     // Timed from the previous due time so the pace does not drift, unless the server was down.
     await db.query(
       `UPDATE matches SET state = $2, last_seq = $3, running = running AND $4,
@@ -104,7 +106,7 @@ export async function bowl(pool: pg.Pool, matchId?: string): Promise<BallMessage
   }
 }
 
-export function startSimulator(pool: pg.Pool, onBall: (ball: BallMessage) => void) {
+export function startSimulator(pool: pg.Pool, onBall: (ball: BallMessage) => unknown) {
   let stopped = false
   async function run() {
     while (!stopped) {
