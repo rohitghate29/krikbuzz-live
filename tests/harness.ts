@@ -3,8 +3,10 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { after } from 'node:test'
 import type pg from 'pg'
+import { newMatch } from '../shared/cricket.ts'
 import { createApp } from '../server/app.ts'
 import { createPool, migrate } from '../server/db.ts'
+import { fixtures } from '../server/fixtures.ts'
 import { createHub, type Hub } from '../server/hub.ts'
 
 // Set BASE_URL to run the contract tests against a deployed site instead of a local server.
@@ -44,6 +46,13 @@ export async function call(path: string, options: { body?: unknown; token?: stri
     body: typeof options.body === 'string' ? options.body : JSON.stringify(options.body),
   })
   return { status: res.status, body: await res.json() }
+}
+
+/** Each test gets its own match, so tests in other files cannot add balls to it. */
+export async function createMatch() {
+  const id = `test-${randomUUID()}`
+  await pool.query('INSERT INTO matches (id, running, state) VALUES ($1, false, $2)', [id, newMatch(fixtures[0]!.teams, 1, 0)])
+  return id
 }
 
 export const fan = () => ({ email: `fan-${randomUUID()}@example.com`, password: 'correct horse', name: 'Test Fan' })

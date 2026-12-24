@@ -1,21 +1,11 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { test } from 'node:test'
 import WebSocket from 'ws'
-import { newMatch } from '../shared/cricket.ts'
 import type { BallMessage } from '../shared/messages.ts'
 import { seedAdmin } from '../server/auth.ts'
-import { fixtures } from '../server/fixtures.ts'
 import { bowl } from '../server/simulator.ts'
-import { base, call, fan, hub, local, pool } from './harness.ts'
-
-/** Each test gets its own match, so tests in other files cannot add balls to it. */
-async function createMatch() {
-  const id = `test-${randomUUID()}`
-  await pool.query('INSERT INTO matches (id, running, state) VALUES ($1, false, $2)', [id, newMatch(fixtures[0]!.teams, 1, 0)])
-  return id
-}
+import { base, call, createMatch, fan, hub, local, pool } from './harness.ts'
 
 async function bowlLive(id: string, count = 1) {
   for (let i = 0; i < count; i++) hub.publish((await bowl(pool, id))!)
@@ -28,6 +18,7 @@ async function connect(id: string, since?: number) {
   const delays: number[] = []
   socket.on('message', (data) => {
     const ball = JSON.parse(String(data))
+    if (ball.type !== 'ball') return
     balls.push(ball)
     delays.push(Date.now() - Date.parse(ball.at))
   })
