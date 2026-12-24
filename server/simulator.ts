@@ -1,6 +1,7 @@
 import type pg from 'pg'
 import { applyBall, currentInnings, formatOvers, isLegal, newMatch, runRate, target, totalRuns, type Match } from '../shared/cricket.ts'
 import type { BallMessage } from '../shared/messages.ts'
+import { plainCommentary, type Commentator } from './commentary.ts'
 import { DEMO_ID, fixtures } from './fixtures.ts'
 import { nextDelivery } from './generator.ts'
 import { scoreOver } from './predictions.ts'
@@ -23,7 +24,7 @@ export async function seedMatches(pool: pg.Pool) {
 }
 
 /** Invents and scores one ball. A finished match is followed by the first ball of the next one. */
-export function playBall(matchId: string, before: Match, seq: number) {
+export function playBall(matchId: string, before: Match, seq: number, comment: Commentator = plainCommentary) {
   const match = before.result ? newMatch(before.teams, before.runNo + 1, toss()) : before
   const inningsNo = match.innings.length as 1 | 2
   const ballsBefore = currentInnings(match).legalBalls
@@ -50,16 +51,18 @@ export function playBall(matchId: string, before: Match, seq: number) {
       target: inningsNo === 2 ? target(after) : null,
     },
     result: after.result,
+    commentary: '',
+    commentaryBy: 'template',
     at: new Date().toISOString(),
   }
-  return { match: after, message }
+  return { match: after, message: { ...message, ...comment(message) } }
 }
 
 /**
  * Bowls and stores one ball: in the given match, or in whichever running match is due.
  * The row lock means any number of server instances can call this and each ball is still bowled once.
  */
-export async function bowl(pool: pg.Pool, matchId?: string): Promise<BallMessage | null> {
+export async function bowl(pool: pg.Pool, matchId?: string, comment?: Commentator): Promise<BallMessage | null> {
   const db = await pool.connect()
   let failure: Error | undefined
   try {
@@ -77,7 +80,7 @@ export async function bowl(pool: pg.Pool, matchId?: string): Promise<BallMessage
       return null
     }
 
-    const { match, message } = playBall(row.id, row.state, row.last_seq + 1)
+    const { match, message } = playBall(row.id, row.state, row.last_seq + 1, comment)
     if (match.runNo !== row.state.runNo) {
       await db.query('DELETE FROM balls WHERE match_id = $1 AND run_no <= $2', [row.id, match.runNo - KEEP_RUNS])
     }
@@ -106,13 +109,13 @@ export async function bowl(pool: pg.Pool, matchId?: string): Promise<BallMessage
   }
 }
 
-export function startSimulator(pool: pg.Pool, onBall: (ball: BallMessage) => unknown) {
+export function startSimulator(pool: pg.Pool, onBall: (ball: BallMessage) => unknown, comment?: Commentator) {
   let stopped = false
   async function run() {
     while (!stopped) {
       try {
         let ball: BallMessage | null
-        while (!stopped && (ball = await bowl(pool))) onBall(ball)
+        while (!stopped && (ball = await bowl(pool, undefined, comment))) onBall(ball)
       } catch (err) {
         console.error('Could not bowl a ball, will retry:', err)
       }

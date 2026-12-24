@@ -1,5 +1,6 @@
 import { createApp } from './app.ts'
 import { seedAdmin } from './auth.ts'
+import { createCommentary } from './commentary.ts'
 import { createPool, migrate, warmUp } from './db.ts'
 import { createHub } from './hub.ts'
 import { createLlm, providersFrom } from './llm.ts'
@@ -19,16 +20,19 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) await seedAdmin(pool, ADMIN_EMAIL, ADMIN_PASS
 const llm = createLlm(providersFrom(process.env))
 if (!llm) console.warn('No GROQ_API_KEY or GEMINI_API_KEY is set, so AI features are off')
 
+const commentary = await createCommentary(pool, createLlm(providersFrom(process.env, true)))
 const hub = createHub(pool)
-const server = createApp(pool, JWT_SECRET, hub, llm).listen(Number(PORT), (err) => {
+const server = createApp(pool, JWT_SECRET, hub, llm, commentary.comment).listen(Number(PORT), (err) => {
   if (err) throw err
   console.log(`Krikbuzz Live on http://localhost:${PORT}`)
 })
 
 hub.attach(server)
-const stopSimulator = startSimulator(pool, (ball) => announce(pool, hub, ball))
+const stopSimulator = startSimulator(pool, (ball) => announce(pool, hub, ball), commentary.comment)
+const stopWriting = commentary.start()
 
 process.once('SIGTERM', () => {
+  stopWriting()
   hub.close()
   server.close(async () => {
     await stopSimulator()

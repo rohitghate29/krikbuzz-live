@@ -3,6 +3,7 @@ import type pg from 'pg'
 import { z } from 'zod'
 import { currentInnings, formatOvers, runRate, target, type Match } from '../shared/cricket.ts'
 import type { Auth } from './auth.ts'
+import type { Commentator } from './commentary.ts'
 import { DEMO_ID } from './fixtures.ts'
 import type { Hub } from './hub.ts'
 import { announce } from './predictions.ts'
@@ -38,7 +39,7 @@ function summary({ id, running, last_seq, state }: MatchRow) {
 
 export type MatchDetail = ReturnType<typeof summary> & { scorecard: Match }
 
-export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth, hub: Hub) {
+export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth, hub: Hub, comment?: Commentator) {
   const router = Router()
   const find = async (id: unknown) =>
     (await pool.query<MatchRow>('SELECT id, running, last_seq, state FROM matches WHERE id = $1', [id])).rows[0]
@@ -77,7 +78,7 @@ export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth
       return void res.status(409).json({ error: 'The demo match is always live and cannot be stopped' })
     }
     if (action === 'ball') {
-      const ball = await bowl(pool, id)
+      const ball = await bowl(pool, id, comment)
       if (ball) await announce(pool, hub, ball)
     } else await pool.query('UPDATE matches SET running = $2 WHERE id = $1', [id, action === 'start'])
     res.json({ match: summary((await find(id))!) })

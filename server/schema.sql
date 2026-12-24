@@ -48,3 +48,10 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS chat_messages_match ON chat_messages (match_id, id);
+
+-- Lines written by the AI for each kind of ball, with gaps for the names. See server/commentary.ts.
+CREATE TABLE IF NOT EXISTS commentary_lines (
+  kind text NOT NULL,
+  line text NOT NULL,
+  PRIMARY KEY (kind, line)
+);

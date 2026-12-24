@@ -19,6 +19,9 @@ export type BallMessage = Delivery & {
   // The score of this innings after the ball.
   score: Score
   result: string | null
+  commentary: string
+  // "template" means no AI line was ready for this kind of ball.
+  commentaryBy: 'ai' | 'template'
   at: string
 }
 
