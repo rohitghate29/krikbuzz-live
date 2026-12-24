@@ -106,6 +106,8 @@ export function createAuth(pool: pg.Pool, jwtSecret: string) {
   return { router, requireUser, requireAdmin }
 }
 
+export type Auth = ReturnType<typeof createAuth>
+
 export async function seedAdmin(pool: pg.Pool, adminEmail: string, password: string) {
   // The password is overwritten too, in case someone signed up with this email first.
   await pool.query(
