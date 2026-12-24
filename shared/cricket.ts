@@ -83,7 +83,7 @@ export function eligibleBowlers(match: Match) {
   )
 }
 
-function howOut({ bowler, wicket }: Delivery) {
+export function howOut({ bowler, wicket }: Pick<Delivery, 'bowler' | 'wicket'>) {
   switch (wicket!.kind) {
     case 'caught':
       return wicket!.fielder === bowler ? `c & b ${bowler}` : `c ${wicket!.fielder} b ${bowler}`

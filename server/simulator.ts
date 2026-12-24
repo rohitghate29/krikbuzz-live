@@ -21,6 +21,39 @@ export async function seedMatches(pool: pg.Pool) {
   }
 }
 
+/** Invents and scores one ball. A finished match is followed by the first ball of the next one. */
+export function playBall(matchId: string, before: Match, seq: number) {
+  const match = before.result ? newMatch(before.teams, before.runNo + 1, toss()) : before
+  const inningsNo = match.innings.length as 1 | 2
+  const ballsBefore = currentInnings(match).legalBalls
+  const delivery = nextDelivery(match)
+  const after = applyBall(match, delivery)
+  const innings = after.innings[inningsNo - 1]!
+
+  const message: BallMessage = {
+    type: 'ball',
+    matchId,
+    seq,
+    runNo: after.runNo,
+    innings: inningsNo,
+    over: Math.floor(ballsBefore / 6) + 1,
+    ball: (ballsBefore % 6) + 1,
+    legal: isLegal(delivery),
+    runs: totalRuns(delivery),
+    ...delivery,
+    score: {
+      runs: innings.runs,
+      wickets: innings.wickets,
+      overs: formatOvers(innings.legalBalls),
+      runRate: runRate(innings.runs, innings.legalBalls),
+      target: inningsNo === 2 ? target(after) : null,
+    },
+    result: after.result,
+    at: new Date().toISOString(),
+  }
+  return { match: after, message }
+}
+
 /**
  * Bowls and stores one ball: in the given match, or in whichever running match is due.
  * The row lock means any number of server instances can call this and each ball is still bowled once.
@@ -43,39 +76,10 @@ export async function bowl(pool: pg.Pool, matchId?: string): Promise<BallMessage
       return null
     }
 
-    let match = row.state
-    if (match.result) {
-      match = newMatch(match.teams, match.runNo + 1, toss())
+    const { match, message } = playBall(row.id, row.state, row.last_seq + 1)
+    if (match.runNo !== row.state.runNo) {
       await db.query('DELETE FROM balls WHERE match_id = $1 AND run_no <= $2', [row.id, match.runNo - KEEP_RUNS])
     }
-    const inningsNo = match.innings.length as 1 | 2
-    const ballsBefore = currentInnings(match).legalBalls
-    const delivery = nextDelivery(match)
-    const after = applyBall(match, delivery)
-    const innings = after.innings[inningsNo - 1]!
-
-    const message: BallMessage = {
-      type: 'ball',
-      matchId: row.id,
-      seq: row.last_seq + 1,
-      runNo: after.runNo,
-      innings: inningsNo,
-      over: Math.floor(ballsBefore / 6) + 1,
-      ball: (ballsBefore % 6) + 1,
-      legal: isLegal(delivery),
-      runs: totalRuns(delivery),
-      ...delivery,
-      score: {
-        runs: innings.runs,
-        wickets: innings.wickets,
-        overs: formatOvers(innings.legalBalls),
-        runRate: runRate(innings.runs, innings.legalBalls),
-        target: inningsNo === 2 ? target(after) : null,
-      },
-      result: after.result,
-      at: new Date().toISOString(),
-    }
-
     await db.query('INSERT INTO balls (match_id, seq, run_no, message) VALUES ($1, $2, $3, $4)', [
       row.id,
       message.seq,
@@ -87,7 +91,7 @@ export async function bowl(pool: pg.Pool, matchId?: string): Promise<BallMessage
       `UPDATE matches SET state = $2, last_seq = $3, running = running AND $4,
          next_ball_at = greatest(next_ball_at, now() - $5::interval) + $5::interval
        WHERE id = $1`,
-      [row.id, after, message.seq, row.id === DEMO_ID || !after.result, BALL_EVERY],
+      [row.id, match, message.seq, row.id === DEMO_ID || !match.result, BALL_EVERY],
     )
     await db.query('COMMIT')
     return message

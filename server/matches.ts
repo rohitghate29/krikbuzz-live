@@ -35,6 +35,8 @@ function summary({ id, running, last_seq, state }: MatchRow) {
   }
 }
 
+export type MatchDetail = ReturnType<typeof summary> & { scorecard: Match }
+
 export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth, hub: Hub) {
   const router = Router()
   const find = async (id: unknown) =>
@@ -52,7 +54,8 @@ export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth
   router.get('/:id', async (req, res) => {
     const row = await find(req.params.id)
     if (!row) return void res.status(404).json(notFound)
-    res.json({ match: { ...summary(row), scorecard: row.state } })
+    const match: MatchDetail = { ...summary(row), scorecard: row.state }
+    res.json({ match })
   })
 
   router.get('/:id/balls', async (req, res) => {
