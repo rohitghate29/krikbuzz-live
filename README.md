@@ -2,7 +2,9 @@
 
 A real-time cricket match centre. One Node service serves the API and the React app, with Postgres behind it.
 
-**Status:** phase 9. All mandatory features, both good-to-have ones (two server instances with Redis, AI innings summaries) and the three bonus ones (voice, offline app, wicket alerts) are built: accounts, scoring, the always-live demo match, live WebSocket feed, match screen, predictions, leaderboard, fan chat, AI commentary and "Ask the match".
+**Status:** complete. All mandatory features, both good-to-have ones (two server instances with Redis, AI innings summaries) and the three bonus ones (voice, offline app, wicket alerts) are built: accounts, scoring, the always-live demo match, live WebSocket feed, match screen, predictions, leaderboard, fan chat, AI commentary and "Ask the match".
+
+See [docs/walkthrough.md](docs/walkthrough.md) for a five-minute demo and answers to likely questions.
 
 ## Run it locally
 
@@ -60,6 +62,7 @@ To check the real AI, put a key in `.env` and run `npm run ai-check -- moderatio
 | Endpoint | Access | Result |
 |---|---|---|
 | `GET /api/health` | Everyone | `{ "status": "ok" }` |
+| `GET /api/time` | Everyone | `{ now }`, used to show how long balls take to arrive |
 | `POST /api/auth/signup` | Everyone | 201 `{ token, user }`, 409 if the email is taken |
 | `POST /api/auth/login` | Everyone | 200 `{ token, user }`, 401 if wrong, 429 after 10 failures |
 | `GET /api/auth/me` | Logged in | `{ user }` |
@@ -159,6 +162,12 @@ Only the message text is sent to the AI provider, not the fan's name or email.
 - **Wicket alerts:** at most one every 2 minutes per fan, for 3 hours, because the demo loses wickets all day long. On an iPhone, the app must be added to the home screen first. The server only sends to known push services, so a fake subscription cannot aim it at other addresses.
 
 Voice, installing and alerts need HTTPS, or `localhost`.
+
+## Extras
+
+- **Win chance:** each fan's browser plays out the rest of the match 400 times after every ball, so it costs the server nothing. Every fan sees the same figure.
+- **What you missed:** a fan who misses six or more balls gets a short note with the runs, wickets and current score.
+- **Delivery time:** the number beside "Live" is how long the last ball took to arrive, corrected for the phone's clock.
 
 ## How a reconnecting fan gets missed balls
 
