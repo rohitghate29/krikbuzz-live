@@ -1,6 +1,5 @@
-import { currentInnings, eligibleBowlers, OVERS, type Delivery, type Match } from '../shared/cricket.ts'
-
-type Outcome = 'wicket' | 'wide' | 'noBall' | 'bye' | 'legBye' | 0 | 1 | 2 | 3 | 4 | 6
+import { currentInnings, eligibleBowlers, type Delivery, type Match } from '../shared/cricket.ts'
+import { outcomeWeights } from '../shared/outcomes.ts'
 
 function pick<T>(random: () => number, options: [T, number][]): T {
   let left = random() * options.reduce((sum, [, weight]) => sum + weight, 0)
@@ -24,22 +23,7 @@ export function nextDelivery(match: Match, random: () => number = Math.random): 
   const bowler = any(random, attack.filter((name) => balls(name) === fewest))
 
   const base = { striker: inn.striker!, nonStriker: inn.nonStriker!, bowler, batRuns: 0, extra: null, wicket: null }
-  const skill = position < 5 ? 1 : position < 8 ? 0.75 : 0.45
-  const risk = over >= OVERS - 5 ? 1.7 : 1
-
-  const outcome = pick<Outcome>(random, [
-    [0, 34],
-    [1, 37],
-    [2, 7],
-    [3, 0.6],
-    [4, 11 * skill * risk],
-    [6, 5 * skill * risk],
-    ['wicket', (4 * risk) / skill],
-    ['wide', 3.5],
-    ['noBall', 0.6],
-    ['bye', 0.6],
-    ['legBye', 1.6],
-  ])
+  const outcome = pick(random, outcomeWeights(position, over))
 
   switch (outcome) {
     case 'wide':

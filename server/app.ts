@@ -60,6 +60,10 @@ export function createApp({ pool, jwtSecret, hub, llm, onBall, comment, push, su
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' })
   })
+  // Lets the app work out how old a ball is, even if the phone's clock is wrong.
+  app.get('/api/time', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ now: Date.now() })
+  })
   app.use('/api/auth', auth.router)
   app.use(
     '/api/matches',

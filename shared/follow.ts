@@ -50,3 +50,26 @@ export function describeBall(ball: BallMessage) {
   else if (ball.batRuns) parts.push(count(ball.batRuns, 'run'))
   return parts.join('. ') || 'No run'
 }
+
+const MIN_MISSED = 6
+
+/** What happened after the last ball a fan saw, or null if they missed less than an over. */
+export function whatYouMissed(match: Match, balls: BallMessage[], lastSeen: number) {
+  const missed = balls.filter((ball) => ball.seq > lastSeen)
+  const last = missed.at(-1)
+  if (!last || missed.length < MIN_MISSED) return null
+  // Only the latest balls are kept here, so a long absence is described by what is left.
+  const isAll = missed[0]!.seq === lastSeen + 1
+  const runs = missed.reduce((sum, ball) => sum + ball.runs, 0)
+  const out = missed.filter((ball) => ball.wicket).map((ball) => ball.wicket!.out)
+  const result = missed.findLast((ball) => ball.result)
+  const batting = match.teams.find((team) => team.players.includes(last.striker))!
+  return [
+    `${isAll ? 'You missed' : 'In the last'} ${missed.length} balls: ${count(runs, 'run')} and ${count(out.length, 'wicket')}.`,
+    out.length ? `Out: ${out.slice(-4).join(', ')}${out.length > 4 ? ` and ${out.length - 4} more` : ''}.` : '',
+    result ? `${result.result}.` : '',
+    `Now ${batting.name} are ${last.score.runs}/${last.score.wickets} after ${last.score.overs} overs.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
