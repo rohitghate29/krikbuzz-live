@@ -1,6 +1,7 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { User } from '../../server/auth.ts'
 import { api } from './api.ts'
+import { canListen, listen, speak } from './voice.ts'
 
 const IDEAS = ['Who is the top scorer?', 'What was the last wicket?', 'How many runs are needed?', 'Who has the most wickets?']
 
@@ -10,9 +11,29 @@ export function Ask({ id, user, onLogin }: { id: string; user: User | null; onLo
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [voiceError, setVoiceError] = useState('')
+  const [isListening, setIsListening] = useState(false)
+  const listening = useRef<ReturnType<typeof listen>>(null)
   const nextId = useRef(0)
 
-  async function ask(question: string) {
+  useEffect(() => () => listening.current?.stop(), [])
+
+  async function askByVoice() {
+    if (!user) return onLogin()
+    if (isListening) return listening.current?.stop()
+    setVoiceError('')
+    setIsListening(true)
+    try {
+      listening.current = listen()
+      const question = await listening.current.heard
+      if (question) await ask(question, true)
+    } catch (err) {
+      setVoiceError((err as Error).message)
+    }
+    setIsListening(false)
+  }
+
+  async function ask(question: string, isSpoken = false) {
     if (!user) return onLogin()
     if (!question.trim() || busy) return
     const exchange = { id: nextId.current++, question: question.trim() }
@@ -25,6 +46,8 @@ export function Ask({ id, user, onLogin }: { id: string; user: User | null; onLo
     } catch (err) {
       result = { answer: (err as Error).message, failed: true }
     }
+    // A spoken question gets a spoken answer.
+    if (isSpoken) speak(result.answer!)
     setExchanges((old) => old.map((e) => (e.id === exchange.id ? { ...e, ...result } : e)))
     setBusy(false)
   }
@@ -56,6 +79,14 @@ export function Ask({ id, user, onLogin }: { id: string; user: User | null; onLo
           Ask
         </button>
       </form>
+      {canListen && (
+        <button type="button" className={isListening ? 'mic listening' : 'mic'} disabled={busy} onClick={() => void askByVoice()}>
+          {isListening ? 'Listening. Tap to stop' : 'Ask by voice'}
+        </button>
+      )}
+      <p className="error" role="alert">
+        {voiceError}
+      </p>
       <div className="ideas">
         {IDEAS.map((idea) => (
           <button key={idea} type="button" disabled={busy} onClick={() => void ask(idea)}>
