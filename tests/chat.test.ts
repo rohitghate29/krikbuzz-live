@@ -56,7 +56,7 @@ test('AI client: uses the second provider when the first fails, and never waits 
     res.end(JSON.stringify({ choices: [{ message: { content } }] }))
   }).listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
-  const provider = (path: string) => ({ name: path, url: `http://localhost:${(server.address() as AddressInfo).port}${path}`, key: 'k', model: 'm' })
+  const provider = (path: string) => ({ name: path, url: `http://localhost:${(server.address() as AddressInfo).port}${path}`, key: 'k', model: 'm', effort: 'low' })
   const llm = createLlm([provider('/a'), provider('/b')])!
   const ask = (timeoutMs = 2000) => llm({ system: 's', user: 'u', schema: z.object({ n: z.number() }), timeoutMs })
   const good = async (): Promise<[number, string]> => [200, '{"n": 2}']

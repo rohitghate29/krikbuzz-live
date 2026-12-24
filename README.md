@@ -106,7 +106,7 @@ Why there is no lock race: a ball is shown to fans only after it is saved, and a
 1. The rate limit comes first: 5 messages in any 10 seconds per fan. Blocked messages count, so nobody can flood the AI.
 2. A blocklist catches clear abuse in English, Hinglish and Hindi, including disguises such as `f.u.c.k` and `b1tch`. Display names go through it too.
 3. The AI judges everything else, because "he murdered that bowler" is fine and a polite-looking insult is not. The message is passed as data, and the prompt says to ignore any instructions in it.
-4. If the AI does not answer within 0.8 seconds, the blocklist decides alone and chat stays open. This means some abuse can get through during an AI outage.
+4. If the AI does not answer within 1.5 seconds, the blocklist decides alone and chat stays open. This means some abuse can get through during an AI outage, or when the free quota runs out. Gemini's free tier allowed 15 requests a minute per model in December 2026.
 
 Only the message text is sent to the AI provider, not the fan's name or email.
 

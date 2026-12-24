@@ -1,5 +1,6 @@
 // Tries the real AI on messages the blocklist does not catch. Needs GROQ_API_KEY or GEMINI_API_KEY in .env.
 // Usage: npm run ai-check
+import { setTimeout as wait } from 'node:timers/promises'
 import { createLlm, providersFrom } from '../server/llm.ts'
 import { createModerator, isBlocklisted } from '../server/moderation.ts'
 
@@ -8,6 +9,9 @@ if (!providers.length) {
   console.error('Set GROQ_API_KEY or GEMINI_API_KEY in .env first')
   process.exit(1)
 }
+
+// Gemini's free tier allows 15 requests a minute.
+const PAUSE_MS = 4200
 
 const cases: [string, boolean][] = [
   ['people of your religion should not be allowed to play', true],
@@ -38,6 +42,7 @@ for (const provider of providers) {
   for (const [text, expected] of cases) {
     if (isBlocklisted(text)) throw new Error(`The blocklist already catches this, so it does not test the AI: ${text}`)
     failed = ''
+    await wait(PAUSE_MS)
     const start = Date.now()
     const result = await isAbusive(text)
     const ok = !failed && result === expected

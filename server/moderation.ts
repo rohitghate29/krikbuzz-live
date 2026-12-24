@@ -47,7 +47,8 @@ export function isBlocklisted(text: string) {
   )
 }
 
-const TIMEOUT_MS = 800
+// Five messages sent one after another must still fit in the 10-second rate limit window.
+const TIMEOUT_MS = 1500
 const Verdict = z.object({ abusive: z.boolean() })
 const SYSTEM = `You moderate the fan chat of a cricket match. Fans write in English, Hindi or Hinglish.
 Decide if one message is abusive. Abusive means: insults or slurs aimed at a person or group, hate about religion, caste, race, nationality, gender or sexuality, threats, wishing harm on someone, sexual content, or harassment, including when it is disguised with symbols or odd spelling.

@@ -2,7 +2,7 @@ import type { z } from 'zod'
 
 type Request<T> = { system: string; user: string; schema: z.ZodType<T>; timeoutMs: number }
 export type Llm = <T>(request: Request<T>) => Promise<T>
-type Provider = { name: string; url: string; key: string; model: string }
+type Provider = { name: string; url: string; key: string; model: string; effort: string }
 
 /** The providers with a key set, in the order they are tried. Both speak the same OpenAI-style API. */
 export function providersFrom(env: NodeJS.ProcessEnv): Provider[] {
@@ -12,12 +12,15 @@ export function providersFrom(env: NodeJS.ProcessEnv): Provider[] {
       url: 'https://api.groq.com/openai/v1/chat/completions',
       key: env.GROQ_API_KEY ?? '',
       model: env.GROQ_MODEL || 'openai/gpt-oss-20b',
+      effort: 'low',
     },
     {
       name: 'Gemini',
       url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
       key: env.GEMINI_API_KEY ?? '',
       model: env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+      // Any more thinking than this doubles the response time.
+      effort: 'minimal',
     },
   ].filter((provider) => provider.key)
 }
@@ -29,7 +32,7 @@ export function createLlm(providers: Provider[]): Llm | null {
     // One deadline for all providers together, so a caller never waits longer than it asked to.
     const signal = AbortSignal.timeout(timeoutMs)
     const problems: string[] = []
-    for (const { name, url, key, model } of providers) {
+    for (const { name, url, key, model, effort } of providers) {
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -38,7 +41,7 @@ export function createLlm(providers: Provider[]): Llm | null {
           body: JSON.stringify({
             model,
             temperature: 0,
-            reasoning_effort: 'low',
+            reasoning_effort: effort,
             response_format: { type: 'json_object' },
             messages: [
               { role: 'system', content: system },
