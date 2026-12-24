@@ -2,7 +2,7 @@
 
 A real-time cricket match centre. One Node service serves the API and the React app, with Postgres behind it.
 
-**Status:** phase 3 (accounts, scoring, always-live demo match, live WebSocket feed). The scoreboard screen comes next.
+**Status:** phase 4 (accounts, scoring, always-live demo match, live WebSocket feed, match screen). Predictions come next.
 
 ## Run it locally
 
@@ -76,6 +76,9 @@ Errors always look like `{ "error": "..." }`.
 - Balls are saved before anyone sees them. A database row lock means several server instances can run and each ball is still bowled once.
 - The last four demo matches are kept. Older balls are deleted to stop the table growing without limit.
 - Overs and balls are numbered from 1. Runs in an over include extras.
+- The browser starts from one full scorecard, then scores each ball itself with the same code as the server. If it ever sees a ball that does not fit, it reloads the scorecard.
+- The browser reconnects after 0.5 to 15 seconds, at random so fans do not all return at once. It also reconnects if a live match goes quiet for 8 seconds, because a dead mobile connection often gives no error.
+- Screen readers hear wickets, ends of overs and results only. Reading out every ball would never stop.
 - Free hits, super overs, penalty runs and rain rules are not simulated. A tied match stays tied.
 
 ## How a reconnecting fan gets missed balls
