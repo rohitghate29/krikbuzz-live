@@ -95,7 +95,7 @@ async function checkAsk(llm: Llm) {
 }
 
 async function checkCommentary(llm: Llm) {
-  for (const kind of ['dot', 'six', 'caught', 'runOut'] satisfies KindName[]) {
+  for (const kind of ['dot', 'legBye', 'six', 'bowled', 'caught', 'runOut'] satisfies KindName[]) {
     await wait(PAUSE_MS)
     const start = Date.now()
     const lines = await requestLines(llm, kind).catch((err) => [`failed: ${err.message}`])

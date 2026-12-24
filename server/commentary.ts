@@ -121,6 +121,7 @@ export async function createCommentary(pool: pg.Pool, llm: Llm | null) {
     if (kind in KINDS && !problemWith(line, kind as KindName)) lines.set(kind, [...(lines.get(kind) ?? []), line])
   }
   const recent = new Map<string, string[]>()
+  const failures = new Map<string, number>()
 
   /** Instant, because it only picks from lines already written. It never waits for the AI. */
   const comment: Commentator = (ball) => {
@@ -138,11 +139,13 @@ export async function createCommentary(pool: pg.Pool, llm: Llm | null) {
   /** Writes one batch for the kind that is furthest from having enough. Returns false when all have enough. */
   async function writeMore() {
     if (!llm) return false
-    const missing = (Object.keys(KINDS) as KindName[])
-      .map((kind) => ({ kind, share: (lines.get(kind)?.length ?? 0) / KINDS[kind].wanted }))
-      .sort((a, b) => a.share - b.share)[0]!
-    if (missing.share >= 1) return false
-    const { kind } = missing
+    const share = (kind: KindName) => (lines.get(kind)?.length ?? 0) / KINDS[kind].wanted
+    // Kinds that failed go to the back, so one difficult kind cannot hold up all the others.
+    const order = (kind: KindName) => share(kind) + (failures.get(kind) ?? 0)
+    const kind = (Object.keys(KINDS) as KindName[]).filter((k) => share(k) < 1).sort((a, b) => order(a) - order(b))[0]
+    if (!kind) return false
+    // Undone below if it works.
+    failures.set(kind, (failures.get(kind) ?? 0) + 1)
     const known = lines.get(kind) ?? []
     const good = (await requestLines(llm, kind)).filter((line) => !known.includes(line) && !problemWith(line, kind))
     if (!good.length) throw new Error(`no usable lines for ${kind}`)
@@ -151,6 +154,7 @@ export async function createCommentary(pool: pg.Pool, llm: Llm | null) {
       [kind, good],
     )
     lines.set(kind, [...known, ...good])
+    failures.delete(kind)
     return true
   }
 

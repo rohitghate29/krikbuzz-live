@@ -83,4 +83,12 @@ test('a failing or slow AI never delays a ball', local, async () => {
   stop()
   const useless = await createCommentary(pool, async ({ schema }) => schema.parse({ lines: ['rubbish 99'] }))
   await assert.rejects(useless.writeMore(), /no usable lines/)
+
+  // One kind of ball that never works must not stop the others.
+  const picky: Llm = async ({ user, schema }) =>
+    schema.parse({ lines: [user.includes('leg byes') ? 'rubbish 99' : '{batter} and {bowler} do battle here'] })
+  const commentary2 = await createCommentary(pool, picky)
+  for (let i = 0; i < 20; i++) await commentary2.writeMore().catch(() => {})
+  const { rows } = await pool.query('SELECT count(DISTINCT kind)::int AS kinds FROM commentary_lines')
+  assert.equal(rows[0].kinds, 17)
 })
