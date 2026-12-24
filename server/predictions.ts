@@ -14,6 +14,7 @@ import {
 } from '../shared/predictions.ts'
 import type { Auth } from './auth.ts'
 import type { Hub } from './hub.ts'
+import type { Push } from './push.ts'
 
 const Predict = z.object({
   innings: z.int('innings must be 1 or 2').min(1, 'innings must be 1 or 2').max(2, 'innings must be 1 or 2'),
@@ -48,9 +49,11 @@ export async function scoreOver(db: pg.ClientBase, match: Match, ball: BallMessa
   )
 }
 
-/** Sends a stored ball to fans, followed by the new leaderboard if it finished an over. */
-export async function announce(pool: pg.Pool, hub: Hub, ball: BallMessage) {
+/** Sends a stored ball to fans, then wicket alerts, then the new leaderboard if it finished an over. */
+export async function announce(pool: pg.Pool, hub: Hub, ball: BallMessage, push?: Push) {
   hub.publish(ball)
+  // Not waited for, because push services can be slow and the next ball is due.
+  push?.alertFans(ball).catch((err) => console.error('Could not send wicket alerts:', err))
   if (!endsOver(ball)) return
   try {
     const message: LeaderboardMessage = {

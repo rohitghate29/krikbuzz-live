@@ -55,3 +55,16 @@ CREATE TABLE IF NOT EXISTS commentary_lines (
   line text NOT NULL,
   PRIMARY KEY (kind, line)
 );
+
+CREATE TABLE IF NOT EXISTS settings (
+  key   text PRIMARY KEY,
+  value jsonb NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint     text PRIMARY KEY,
+  match_id     text NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  subscription jsonb NOT NULL,
+  expires_at   timestamptz NOT NULL,
+  last_sent_at timestamptz
+);

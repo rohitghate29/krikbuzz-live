@@ -5,6 +5,7 @@ import { createPool, migrate, warmUp } from './db.ts'
 import { createHub } from './hub.ts'
 import { createLlm, providersFrom } from './llm.ts'
 import { announce } from './predictions.ts'
+import { createPush } from './push.ts'
 import { seedMatches, startSimulator } from './simulator.ts'
 
 const { DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, PORT = '3000' } = process.env
@@ -21,14 +22,16 @@ const llm = createLlm(providersFrom(process.env))
 if (!llm) console.warn('No GROQ_API_KEY or GEMINI_API_KEY is set, so AI features are off')
 
 const commentary = await createCommentary(pool, createLlm(providersFrom(process.env, true)))
+const { RAILWAY_PUBLIC_DOMAIN } = process.env
+const push = await createPush(pool, RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : 'https://example.com')
 const hub = createHub(pool)
-const server = createApp(pool, JWT_SECRET, hub, llm, commentary.comment).listen(Number(PORT), (err) => {
+const server = createApp(pool, JWT_SECRET, hub, llm, commentary.comment, push).listen(Number(PORT), (err) => {
   if (err) throw err
   console.log(`Krikbuzz Live on http://localhost:${PORT}`)
 })
 
 hub.attach(server)
-const stopSimulator = startSimulator(pool, (ball) => announce(pool, hub, ball), commentary.comment)
+const stopSimulator = startSimulator(pool, (ball) => announce(pool, hub, ball, push), commentary.comment)
 const stopWriting = commentary.start()
 
 process.once('SIGTERM', () => {

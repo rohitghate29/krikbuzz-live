@@ -11,6 +11,7 @@ import type { Llm } from './llm.ts'
 import { createMatches } from './matches.ts'
 import { createModerator } from './moderation.ts'
 import { createPredictions } from './predictions.ts'
+import type { Push } from './push.ts'
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
 
@@ -23,7 +24,7 @@ const handleError: ErrorRequestHandler = (err, _req, res, next) => {
   res.status(500).json({ error: 'Something went wrong. Try again.' })
 }
 
-export function createApp(pool: pg.Pool, jwtSecret: string, hub: Hub, llm: Llm | null, comment?: Commentator) {
+export function createApp(pool: pg.Pool, jwtSecret: string, hub: Hub, llm: Llm | null, comment?: Commentator, push?: Push) {
   const app = express()
   const auth = createAuth(pool, jwtSecret)
 
@@ -47,11 +48,12 @@ export function createApp(pool: pg.Pool, jwtSecret: string, hub: Hub, llm: Llm |
   app.use('/api/auth', auth.router)
   app.use(
     '/api/matches',
-    createMatches(pool, auth, hub, comment),
+    createMatches(pool, auth, hub, comment, push),
     createPredictions(pool, auth),
     createChat(pool, auth, hub, createModerator(llm)),
     createAsk(pool, auth, llm),
   )
+  if (push) app.use('/api', push.router)
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
   })

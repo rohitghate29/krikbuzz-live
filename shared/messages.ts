@@ -36,3 +36,6 @@ export type ChatMessage = {
   text: string
   at: string
 }
+
+// How long wicket alerts last once a fan turns them on.
+export const ALERT_HOURS = 3
