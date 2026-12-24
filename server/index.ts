@@ -1,3 +1,4 @@
+import type { BallMessage } from '../shared/messages.ts'
 import { createApp } from './app.ts'
 import { seedAdmin } from './auth.ts'
 import { createCommentary } from './commentary.ts'
@@ -7,6 +8,7 @@ import { createLlm, providersFrom } from './llm.ts'
 import { announce } from './predictions.ts'
 import { createPush } from './push.ts'
 import { seedMatches, startSimulator } from './simulator.ts'
+import { createSummaries } from './summary.ts'
 
 const { DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, PORT = '3000' } = process.env
 if (!DATABASE_URL) throw new Error('DATABASE_URL is not set')
@@ -21,17 +23,20 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) await seedAdmin(pool, ADMIN_EMAIL, ADMIN_PASS
 const llm = createLlm(providersFrom(process.env))
 if (!llm) console.warn('No GROQ_API_KEY or GEMINI_API_KEY is set, so AI features are off')
 
-const commentary = await createCommentary(pool, createLlm(providersFrom(process.env, true)))
+const backgroundLlm = createLlm(providersFrom(process.env, true))
+const commentary = await createCommentary(pool, backgroundLlm)
+const summaries = createSummaries(pool, backgroundLlm)
 const { RAILWAY_PUBLIC_DOMAIN } = process.env
 const push = await createPush(pool, RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : 'https://example.com')
-const hub = createHub(pool)
-const server = createApp(pool, JWT_SECRET, hub, llm, commentary.comment, push).listen(Number(PORT), (err) => {
+const hub = createHub(pool, process.env.REDIS_URL)
+const onBall = (ball: BallMessage) => announce(pool, hub, ball, push, summaries)
+const server = createApp({ pool, jwtSecret: JWT_SECRET, hub, llm, onBall, comment: commentary.comment, push, summaries }).listen(Number(PORT), (err) => {
   if (err) throw err
   console.log(`Krikbuzz Live on http://localhost:${PORT}`)
 })
 
 hub.attach(server)
-const stopSimulator = startSimulator(pool, (ball) => announce(pool, hub, ball, push), commentary.comment)
+const stopSimulator = startSimulator(pool, onBall, commentary.comment)
 const stopWriting = commentary.start()
 
 process.once('SIGTERM', () => {

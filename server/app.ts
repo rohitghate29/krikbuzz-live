@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import express, { type ErrorRequestHandler } from 'express'
 import type pg from 'pg'
 import { ZodError } from 'zod'
+import type { BallMessage } from '../shared/messages.ts'
 import { createAsk } from './ask.ts'
 import { createAuth } from './auth.ts'
 import type { Hub } from './hub.ts'
@@ -12,6 +13,7 @@ import { createMatches } from './matches.ts'
 import { createModerator } from './moderation.ts'
 import { createPredictions } from './predictions.ts'
 import type { Push } from './push.ts'
+import type { Summaries } from './summary.ts'
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
 
@@ -24,7 +26,20 @@ const handleError: ErrorRequestHandler = (err, _req, res, next) => {
   res.status(500).json({ error: 'Something went wrong. Try again.' })
 }
 
-export function createApp(pool: pg.Pool, jwtSecret: string, hub: Hub, llm: Llm | null, comment?: Commentator, push?: Push) {
+type Parts = {
+  pool: pg.Pool
+  jwtSecret: string
+  hub: Hub
+  // Answers fans who are waiting.
+  llm: Llm | null
+  // Called after each ball an admin bowls.
+  onBall: (ball: BallMessage) => unknown
+  comment?: Commentator
+  push: Push
+  summaries: Summaries
+}
+
+export function createApp({ pool, jwtSecret, hub, llm, onBall, comment, push, summaries }: Parts) {
   const app = express()
   const auth = createAuth(pool, jwtSecret)
 
@@ -48,12 +63,13 @@ export function createApp(pool: pg.Pool, jwtSecret: string, hub: Hub, llm: Llm |
   app.use('/api/auth', auth.router)
   app.use(
     '/api/matches',
-    createMatches(pool, auth, hub, comment, push),
+    createMatches(pool, auth, onBall, comment),
     createPredictions(pool, auth),
     createChat(pool, auth, hub, createModerator(llm)),
     createAsk(pool, auth, llm),
+    summaries.router,
   )
-  if (push) app.use('/api', push.router)
+  app.use('/api', push.router)
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
   })

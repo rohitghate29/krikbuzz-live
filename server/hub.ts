@@ -3,9 +3,11 @@ import type { Duplex } from 'node:stream'
 import type pg from 'pg'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { BallMessage } from '../shared/messages.ts'
+import { createRelay, type LiveMessage } from './relay.ts'
 import { Since } from './validation.ts'
 
 const PING_MS = 25_000
+const CHECK_MS = 1000
 // A full replay is about 0.5 MB. A client further behind than this is cut off and can reconnect.
 const MAX_BUFFERED = 2 * 1024 * 1024
 
@@ -22,7 +24,7 @@ type Client = {
 
 export type Hub = ReturnType<typeof createHub>
 
-export function createHub(pool: pg.Pool) {
+export function createHub(pool: pg.Pool, redisUrl?: string) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 })
   const rooms = new Map<string, Set<Client>>()
 
@@ -48,7 +50,9 @@ export function createHub(pool: pg.Pool) {
         )
         // Nothing below awaits, so no ball can slip in between the replay and going live.
         for (const row of rows) send(client, row)
-        const waiting = client.waiting.filter((ball) => ball.seq > client.lastSeq).sort((a, b) => a.seq - b.seq)
+        // The same ball can be waiting twice, once from Redis and once from the database check.
+        const bySeq = new Map(client.waiting.map((ball) => [ball.seq, ball]))
+        const waiting = [...bySeq.values()].filter((ball) => ball.seq > client.lastSeq).sort((a, b) => a.seq - b.seq)
         client.waiting = []
         const gap = waiting.some((ball, i) => ball.seq !== client.lastSeq + 1 + i)
         if (gap) continue
@@ -62,8 +66,8 @@ export function createHub(pool: pg.Pool) {
     }
   }
 
-  /** Sends a stored ball to every fan of its match. Safe to call twice or out of order. */
-  function publish(ball: BallMessage) {
+  /** Sends a stored ball to the fans on this instance. Safe to call twice or out of order. */
+  function publishHere(ball: BallMessage) {
     const outgoing = { seq: ball.seq, data: JSON.stringify(ball) }
     for (const client of rooms.get(ball.matchId) ?? []) {
       if (client.waiting) client.waiting.push(outgoing)
@@ -73,11 +77,44 @@ export function createHub(pool: pg.Pool) {
     }
   }
 
-  /** Sends anything that is not a ball. It is not stored, so a fan who is away misses it. */
-  function broadcast(message: { type: string; matchId: string }) {
+  function broadcastHere(message: LiveMessage) {
     const data = JSON.stringify(message)
     for (const { socket } of rooms.get(message.matchId) ?? []) deliver(socket, data)
   }
+
+  const receive = (message: LiveMessage) =>
+    message.type === 'ball' ? publishHere(message as BallMessage) : broadcastHere(message)
+  const relay = redisUrl ? createRelay(redisUrl, receive) : null
+
+  /** Sends a stored ball to every fan of its match, on every instance. */
+  function publish(ball: BallMessage) {
+    publishHere(ball)
+    relay?.send(ball)
+  }
+
+  /** Sends anything that is not a ball. It is not replayed, so a fan who is away misses it. */
+  function broadcast(message: LiveMessage) {
+    broadcastHere(message)
+    relay?.send(message)
+  }
+
+  // A safety net for balls bowled by another instance while Redis is down or not set up. Normally the
+  // ball has already been sent, so this finds nothing new.
+  let isChecking = false
+  const check = setInterval(async () => {
+    if (isChecking || !rooms.size) return
+    isChecking = true
+    try {
+      const { rows } = await pool.query<{ message: BallMessage }>(
+        `SELECT message FROM matches JOIN balls ON match_id = id AND seq = last_seq WHERE id = ANY($1)`,
+        [[...rooms.keys()]],
+      )
+      for (const { message } of rows) publishHere(message)
+    } catch (err) {
+      console.error('Could not check for missed balls:', (err as Error).message)
+    }
+    isChecking = false
+  }, CHECK_MS)
 
   function join(socket: WebSocket, matchId: string, since: number) {
     const client: Client = { socket, matchId, lastSeq: since, waiting: [], alive: true }
@@ -134,6 +171,8 @@ export function createHub(pool: pg.Pool) {
     },
     close() {
       clearInterval(ping)
+      clearInterval(check)
+      relay?.close()
       // 1012 means "service restart", so clients know to reconnect.
       for (const socket of wss.clients) socket.close(1012)
       setTimeout(() => wss.clients.forEach((socket) => socket.terminate()), 2000).unref()

@@ -224,7 +224,7 @@ const Ask = z.object({
 
 export function createAsk(pool: pg.Pool, { requireUser }: Auth, llm: Llm | null) {
   const router = Router()
-  const waitTime = createRateLimit(10, 60_000)
+  const waitTime = createRateLimit(pool, 'ask', 10, 60_000)
   const load = async (id: unknown) =>
     (await pool.query<{ state: Match }>('SELECT state FROM matches WHERE id = $1', [id])).rows[0]?.state
 
@@ -232,7 +232,7 @@ export function createAsk(pool: pg.Pool, { requireUser }: Auth, llm: Llm | null)
     const { question } = Ask.parse(req.body)
     let match = await load(req.params.id)
     if (!match) return void res.status(404).json({ error: 'No such match' })
-    const wait = Math.ceil(waitTime(req.user!.id) / 1000)
+    const wait = Math.ceil((await waitTime(req.user!.id)) / 1000)
     if (wait) {
       res.set('Retry-After', String(wait))
       return void res.status(429).json({ error: `That is a lot of questions. Wait ${wait} seconds.` })

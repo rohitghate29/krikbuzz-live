@@ -68,3 +68,19 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   expires_at   timestamptz NOT NULL,
   last_sent_at timestamptz
 );
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key      text PRIMARY KEY,
+  attempts timestamptz[] NOT NULL,
+  -- Whether the latest attempt was allowed.
+  allowed  boolean NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS innings_summaries (
+  match_id text NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  run_no   integer NOT NULL,
+  innings  integer NOT NULL,
+  -- Type InningsSummary in shared/messages.ts.
+  summary  jsonb NOT NULL,
+  PRIMARY KEY (match_id, run_no, innings)
+);

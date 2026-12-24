@@ -2,12 +2,10 @@ import { Router } from 'express'
 import type pg from 'pg'
 import { z } from 'zod'
 import { currentInnings, formatOvers, runRate, target, type Match } from '../shared/cricket.ts'
+import type { BallMessage } from '../shared/messages.ts'
 import type { Auth } from './auth.ts'
 import type { Commentator } from './commentary.ts'
 import { DEMO_ID } from './fixtures.ts'
-import type { Hub } from './hub.ts'
-import { announce } from './predictions.ts'
-import type { Push } from './push.ts'
 import { bowl } from './simulator.ts'
 import { Since } from './validation.ts'
 
@@ -40,7 +38,12 @@ function summary({ id, running, last_seq, state }: MatchRow) {
 
 export type MatchDetail = ReturnType<typeof summary> & { scorecard: Match }
 
-export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth, hub: Hub, comment?: Commentator, push?: Push) {
+export function createMatches(
+  pool: pg.Pool,
+  { requireUser, requireAdmin }: Auth,
+  onBall: (ball: BallMessage) => unknown,
+  comment?: Commentator,
+) {
   const router = Router()
   const find = async (id: unknown) =>
     (await pool.query<MatchRow>('SELECT id, running, last_seq, state FROM matches WHERE id = $1', [id])).rows[0]
@@ -80,7 +83,7 @@ export function createMatches(pool: pg.Pool, { requireUser, requireAdmin }: Auth
     }
     if (action === 'ball') {
       const ball = await bowl(pool, id, comment)
-      if (ball) await announce(pool, hub, ball, push)
+      if (ball) await onBall(ball)
     } else await pool.query('UPDATE matches SET running = $2 WHERE id = $1', [id, action === 'start'])
     res.json({ match: summary((await find(id))!) })
   })

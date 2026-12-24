@@ -115,11 +115,17 @@ export async function requestLines(llm: Llm, kind: KindName) {
 
 export async function createCommentary(pool: pg.Pool, llm: Llm | null) {
   const lines = new Map<string, string[]>()
-  const { rows } = await pool.query<{ kind: string; line: string }>('SELECT kind, line FROM commentary_lines ORDER BY line')
-  for (const { kind, line } of rows) {
-    // Checked again, so stricter rules also apply to lines saved earlier.
-    if (kind in KINDS && !problemWith(line, kind as KindName)) lines.set(kind, [...(lines.get(kind) ?? []), line])
+
+  async function loadLines() {
+    const { rows } = await pool.query<{ kind: string; line: string }>('SELECT kind, line FROM commentary_lines ORDER BY line')
+    lines.clear()
+    for (const { kind, line } of rows) {
+      // Checked again, so stricter rules also apply to lines saved earlier.
+      if (kind in KINDS && !problemWith(line, kind as KindName)) lines.set(kind, [...(lines.get(kind) ?? []), line])
+    }
   }
+  await loadLines()
+
   const recent = new Map<string, string[]>()
   const failures = new Map<string, number>()
 
@@ -139,6 +145,8 @@ export async function createCommentary(pool: pg.Pool, llm: Llm | null) {
   /** Writes one batch for the kind that is furthest from having enough. Returns false when all have enough. */
   async function writeMore() {
     if (!llm) return false
+    // Another instance may have written some meanwhile.
+    await loadLines()
     const share = (kind: KindName) => (lines.get(kind)?.length ?? 0) / KINDS[kind].wanted
     // Kinds that failed go to the back, so one difficult kind cannot hold up all the others.
     const order = (kind: KindName) => share(kind) + (failures.get(kind) ?? 0)

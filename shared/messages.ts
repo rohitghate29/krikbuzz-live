@@ -39,3 +39,17 @@ export type ChatMessage = {
 
 // How long wicket alerts last once a fan turns them on.
 export const ALERT_HOURS = 3
+
+export type InningsSummary = {
+  type: 'summary'
+  matchId: string
+  runNo: number
+  innings: number
+  team: string
+  score: string
+  headline: string
+  headlineBy: 'ai' | 'template'
+  highlights: string[]
+  // Set when this innings finished the match.
+  result: string | null
+}

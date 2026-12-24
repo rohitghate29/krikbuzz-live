@@ -65,7 +65,7 @@ export function createAuth(pool: pg.Pool, jwtSecret: string) {
     next()
   }
 
-  // shortcut: limits are counted per instance, move them to Redis when a second instance is added.
+  // shortcut: counted per instance, so two instances allow twice as many tries. Use createRateLimit if that matters.
   // Generous, because many real fans can share one mobile network IP.
   const signupLimit = rateLimit({
     windowMs: 60_000,

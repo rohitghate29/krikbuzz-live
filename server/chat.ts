@@ -22,7 +22,7 @@ const Chat = z.object({
 
 export function createChat(pool: pg.Pool, { requireUser }: Auth, hub: Hub, isAbusive: Moderator) {
   const router = Router()
-  const waitTime = createRateLimit(LIMIT, WINDOW_MS)
+  const waitTime = createRateLimit(pool, 'chat', LIMIT, WINDOW_MS)
   const exists = async (id: unknown) => (await pool.query('SELECT 1 FROM matches WHERE id = $1', [id])).rowCount
 
   router.get('/:id/chat', async (req, res) => {
@@ -46,7 +46,7 @@ export function createChat(pool: pg.Pool, { requireUser }: Auth, hub: Hub, isAbu
     if (!(await exists(matchId))) return void res.status(404).json({ error: 'No such match' })
 
     // Counted before moderation, so blocked messages use up the limit too and the AI is not flooded.
-    const wait = waitTime(user.id)
+    const wait = await waitTime(user.id)
     if (wait) {
       const seconds = Math.ceil(wait / 1000)
       res.set('Retry-After', String(seconds))
