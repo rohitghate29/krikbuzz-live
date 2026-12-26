@@ -6,6 +6,13 @@ A real-time cricket match centre. One Node service serves the API and the React 
 
 **More:** [five-minute demo and likely questions](docs/walkthrough.md) · [AI usage log](docs/ai-usage.md) · [architecture page](docs/architecture.html) (download it and open it in a browser)
 
+## Test Login
+
+| Field | Value |
+|---|---|
+| Username / Email | testuser@kb.com |
+| Password | `Test#1234` |
+
 ## Feature status
 
 | | Feature | Status | In the app | Main code |
