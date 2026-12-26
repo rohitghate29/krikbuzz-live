@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krikbuzz Live architecture</title>
+<meta name="claude:search" content="An animated system map of a live cricket match app. Pick a story, such as a ball being bowled or a fan reconnecting, and watch a cricket ball travel between the browser, server, database, Redis and AI services, one labelled step at a time. Click any part to see what it does, which files hold it and what happens if it fails. Includes a short narrated video. Also known as an architecture diagram or data-flow walkthrough.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101613);--ink:light-dark(#16211b,#e9f0eb);--soft:light-dark(#4d5b53,#a9b8af);--line:light-dark(#cdd6d0,#33413a);--panel:light-dark(#edf2ee,#1a231e);--field:#14432f;--chalk:#f1f5f2;--ball:#c2222f;--red:light-dark(#b3202c,#ff8088)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}ol,ul{list-style:none}
+h1,h2{font:700 clamp(32px,5vw,50px)/1.05 "Barlow Condensed",sans-serif;text-wrap:balance}
+h2{font-size:clamp(28px,3.6vw,40px)}
+h3{font-size:18px}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}
+svg{overflow:visible}.in{max-width:1400px;margin:auto}
+.field{background:var(--field);color:var(--chalk);color-scheme:dark}
+.field .lead{max-width:62ch;margin-top:10px;color:#d3e0d8}
+button{font:600 16px/1.2 Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid #7fa391;background:none;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--chalk);color:#14432f;border-color:var(--chalk)}
+:focus-visible{outline:3px solid #ffd3d6;outline-offset:2px}
+.stories,.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:24px;margin-top:20px;align-items:start}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:780px;height:auto}
+svg text{font-family:Barlow,sans-serif;fill:#16211b}
+.node{cursor:pointer}
+.node rect{fill:var(--chalk);transition:fill .25s}
+.node .t{font-weight:700;font-size:22px}.node .s{font-size:17px;fill:#4d5b53}
+.node.dim rect{fill:#a9c0b3}.node.dim .s{fill:#30453a}
+.node.on rect{fill:#fff;stroke:#c2222f;stroke-width:5}
+.node:focus-visible{outline:none}.node:focus-visible rect{stroke:#ffd3d6;stroke-width:5}
+.zone{fill:none;stroke:#6f9883;stroke-width:2}
+.zlabel{fill:#d3e0d8!important;font-size:19px;font-weight:600}
+.wire{fill:none;stroke:#8fb8a2;stroke-width:3;opacity:.16;transition:opacity .25s}.wire.in-story{opacity:.85}
+.live{fill:none;stroke:#fff;stroke-width:4}
+.tag rect{fill:#c2222f}.tag text{fill:#fff;font-weight:600;font-size:18px}
+.steps{counter-reset:s}
+.steps li button{display:grid;grid-template-columns:28px 1fr;width:100%;text-align:left;border:0;border-radius:6px;padding:9px 10px;font-weight:500;font-size:15.5px;line-height:1.4;color:#c6d6cc}
+.steps li button::before{counter-increment:s;content:counter(s);font-weight:700}
+.steps li button[aria-current=step]{background:var(--chalk);color:#16211b}
+.detail{margin-top:22px;padding:20px 22px;background:var(--chalk);color:#16211b;border-radius:8px;display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:8px 32px}
+.detail h3{font:700 28px/1.1 "Barlow Condensed",sans-serif;grid-column:1/-1}
+.detail b{display:block;color:#a01a26;font-size:15px}
+code{font:14px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.why{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 48px;margin-top:26px}
+.why p,.lead2{color:var(--soft);max-width:66ch}
+.lead2{margin-top:10px}
+video{display:block;width:100%;max-width:1100px;aspect-ratio:16/9;margin-top:22px;border-radius:8px;background:#14432f}
+table{width:100%;border-collapse:collapse;margin-top:22px}
+th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-top:1px solid var(--line)}
+thead th{border:0;color:var(--soft);font-weight:600}
+.panel{background:var(--panel)}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:26px}
+.nums b{display:block;font:700 clamp(38px,5vw,60px)/1 "Barlow Condensed",sans-serif;color:var(--red);font-variant-numeric:tabular-nums}
+.note{margin-top:22px;font-size:15px;color:var(--soft)}
+@media(max-width:980px){.stage{grid-template-columns:minmax(0,1fr)}.detail{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.why,.nums{grid-template-columns:minmax(0,1fr)}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.stack thead{display:none}.stack tr{display:grid;padding:12px 0;border-top:1px solid var(--line)}.stack th,.stack td{border:0;padding:2px 0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band field">
+<div class="in">
+<h1>Follow the ball through Krikbuzz Live</h1>
+<p class="lead">Pick a story and watch the ball travel from part to part. Click any part to see what it does and what happens if it fails.</p>
+<div class="stories" id="stories" role="group" aria-label="Stories"></div>
+<div class="stage">
+<div>
+<div class="scroll" id="scroller" tabindex="0" aria-label="System map, scrolls sideways on small screens">
+<svg id="map" viewBox="0 0 1200 800" role="group" aria-label="Map of the browser, server, database, Redis, AI and push services"></svg>
+</div>
+<div class="controls">
+<button id="play" type="button">Pause</button><button id="prev" type="button">Previous step</button><button id="next" type="button">Next step</button>
+</div>
+</div>
+<div><ol class="steps" id="steps"></ol></div>
+</div>
+<div class="detail" id="detail" aria-live="polite"></div>
+</div>
+</header>
+
+<section class="band panel"><div class="in">
+<h2>Watch it explained</h2>
+<p class="lead2">Under three minutes, following one ball from the server to every fan. The screens are from the real app. The voice is computer-generated.</p>
+<video controls preload="metadata" playsinline poster="video-poster.jpg" src="how-krikbuzz-live-works.mp4"></video>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Why build it this way</h2>
+<div class="why">
+<div><h3>The score is right, everywhere</h3><p>One set of scoring rules runs on the server, in the browser and in the tests. The tests play 300 random matches and recount every total a second way.</p></div>
+<div><h3>Losing signal costs nothing</h3><p>Every ball is saved with a number before anyone sees it. A returning phone says the last number it has and gets the rest, in order.</p></div>
+<div><h3>The AI cannot make up a statistic</h3><p>It chooses which question is being asked. The server looks up the answer and writes the number.</p></div>
+<div><h3>One part failing does not stop the match</h3><p>Balls keep arriving without Redis, without the AI and without the push services. Only the database is essential.</p></div>
+</div>
+</div></section>
+
+<section class="band panel"><div class="in">
+<h2>Measured on one computer</h2>
+<div class="nums">
+<div><b>62 ms</b>slowest delivery to 500 fans on one server</div>
+<div><b>47 ms</b>slowest delivery to 500 fans across two servers</div>
+<div><b>500/500</b>fans got every ball in order, with 100 dropped and reconnected</div>
+<div><b>77</b>automated tests passing</div>
+</div>
+<p class="note">These are local results from December 2026. The app has not been deployed yet, so internet delay is not included, and the two-server test used a stand-in for Redis. The match is simulated, with invented teams and players.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>What it is built with</h2>
+<table class="stack">
+<thead><tr><th>Tool</th><th>Its job here</th><th>Why this one</th></tr></thead>
+<tbody id="tools"></tbody>
+</table>
+</div></section>
+
+<section class="band panel"><div class="in">
+<h2>What happens when something breaks</h2>
+<table class="stack">
+<thead><tr><th>If this fails</th><th>Fans notice</th><th>What the app does</th></tr></thead>
+<tbody id="fails"></tbody>
+</table>
+</div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i)
+// id: [x, y, w, h, title, subtitle, what it does, files, if it fails]
+const N={
+screen:[24,96,226,96,'Match screen','Score, balls, win chance','Shows the live match. It starts from one full scorecard, then scores every new ball itself with the same rules as the server.','web/src/followMatch.ts, Scoreboard.tsx','If the connection drops, it reconnects by itself and asks for what it missed.'],
+tabs:[24,300,226,96,'Predict, Chat, Ask','Things fans send','The tabs where fans take part. Asking also works by voice, using the browser’s own speech recognition.','web/src/Predict.tsx, Chat.tsx, Ask.tsx','A failed request shows a message and keeps what the fan typed.'],
+phone:[24,560,226,96,'Offline app','Saved score, alerts','Keeps the page and the latest scorecard on the phone, and shows wicket alerts even when the page is closed.','web/public/sw.js, Alerts.tsx','With no network, the last scorecard still opens, marked with its time.'],
+hub:[350,96,226,96,'WebSocket hub','Sends balls to fans','Holds an open line to every fan. New balls go out at once, and returning fans get missed balls first.','server/hub.ts','A fan who reads too slowly is cut off, so nobody else waits. They catch up by reconnecting.'],
+api:[350,300,226,96,'API and login','Checks who is asking','Handles sign-up, login, roles and every request that is not the live feed. Roles are read from the database each time.','server/app.ts, auth.ts','Ten wrong passwords for one email block more tries for 15 minutes.'],
+chat:[350,432,226,96,'Chat checks','Limit, blocklist, AI','Allows 5 messages in 10 seconds, blocks clear abuse from a list, and asks the AI about the rest.','server/chat.ts, moderation.ts','If the AI takes over 1.5 seconds, the blocklist decides alone and the chat stays open.'],
+sim:[624,96,226,96,'Ball simulator','One ball every 2.5 s','Invents a believable ball, scores it and saves it, for ever. A database lock means two servers never bowl the same ball.','server/simulator.ts, generator.ts, shared/cricket.ts','After a crash, the match carries on from the next ball.'],
+predict:[624,300,226,96,'Predictions','Lock, score, rank','Takes one pick per fan per over, locks at the first delivery, and gives points when the over ends.','server/predictions.ts, shared/predictions.ts','The database itself refuses a second pick, even if ten arrive together.'],
+ask:[624,432,226,96,'Ask the match','Looks up the answer','The AI picks which lookup is needed. The server checks the names, runs it and writes the sentence.','server/ask.ts','Common questions are recognised without the AI, so they still work.'],
+writer:[624,560,226,96,'AI writer','Commentary, summaries','Writes commentary lines with gaps for the names ahead of time, and a headline when an innings ends.','server/commentary.ts, summary.ts','A plain sentence made from the ball is used instead.'],
+db:[940,96,236,150,'Postgres','The one true record','Stores users, balls, scorecards, predictions, chat and limits. Nothing is shown to fans before it is saved here.','server/schema.sql, db.ts','This is the one part the match cannot run without. Phones keep showing the last score.'],
+ai:[940,432,236,96,'Groq and Gemini','AI models','Outside services. Fast requests try Groq first, and background writing tries Gemini first.','server/llm.ts','If one fails, the other is tried. If both fail, every feature has a plain fallback.'],
+push:[940,560,236,96,'Push services','Google, Apple, Mozilla','Carry wicket alerts to phones. Each fan gets at most one every 2 minutes, for 3 hours.','server/push.ts','Alerts older than a minute are dropped. The match is not affected.'],
+redis:[350,694,226,84,'Redis','Links the servers','Passes balls, chat and leaderboards between servers, so it does not matter which one a fan is on.','server/relay.ts','Each server also checks the database once a second, so balls still arrive.'],
+two:[624,694,226,84,'Second server','Same code, more fans','Another copy of the whole server. Either one can bowl the next ball, and a fan can use either.','the same code, started twice','Fans on it reconnect to the other server and catch up.']}
+// Story: [name, [[from, to, label, sentence]…]]
+const S=[
+['A ball is bowled',[['sim','db','save ball 42','The simulator bowls, works out the new score, and saves ball 42 first.'],['db','hub','saved','Only once it is saved does the hub get the ball.'],['hub','screen','ball 42','Every connected fan gets it straight away. Commentary comes with it.'],['hub','redis','pass it on','The same ball goes to Redis.'],['redis','two','ball 42','The second server sends it to its own fans.'],['sim','push','if a wicket','A wicket also goes to the push services.'],['push','phone','WICKET!','Phones that asked for alerts buzz, even with the app closed.']]],
+['A fan loses signal',[['screen','hub','I have 41','The phone is back. It says the last ball it has: 41.'],['hub','db','after 41?','The hub holds back new balls and looks up the missed ones.'],['db','hub','42, 43, 44','The database returns them in order.'],['hub','screen','42, 43, 44','The missed balls go first.'],['hub','screen','then live','Then the held-back balls, with no repeats. The fan is live again.']]],
+['Predicting an over',[['tabs','api','over 9: 6-10','A fan picks 6 to 10 runs for over 9.'],['api','predict','logged in','The server checks who they are.'],['predict','db','save if open','It is saved only if over 9 has not started, and only once per fan.'],['sim','db','over 9 ends','When the over ends, points are added together with the last ball: 10, 3 or 0.'],['hub','screen','leaderboard','The new leaderboard goes to everyone.']]],
+['Sending a chat message',[['tabs','api','“What a shot!”','A fan sends a message.'],['api','chat','logged in','The rate limit is checked first: 5 in 10 seconds.'],['chat','ai','is it abuse?','If the blocklist finds nothing, the AI judges it.'],['ai','chat','fine','Abuse is refused here with an error. This one is fine.'],['chat','db','save','The message is saved.'],['chat','hub','send to all','The hub passes it on.'],['hub','screen','“What a shot!”','Every fan of the match sees it.']]],
+['Asking a question',[['tabs','api','top scorer?','A fan asks, in English, Hindi or Hinglish.'],['api','ask','logged in','Common questions skip the AI. This one is worded unusually.'],['ask','ai','which lookup?','The AI is asked only which lookup fits.'],['ai','ask','topScorer','It answers with the name of a lookup, never with a number.'],['ask','db','look it up','The server reads the real scorecard.'],['db','ask','57 off 41','The numbers come from saved balls.'],['ask','tabs','the answer','The server writes the sentence. If the data cannot answer, it says so.']]],
+['AI commentary',[['writer','ai','“a four”','Ahead of time, the writer asks for lines about one kind of ball. No names, no score.'],['ai','writer','10 lines','Lines come back with gaps, such as “{batter} finds the gap”.'],['writer','db','keep good ones','Lines with numbers, shots or claims are thrown away. The rest are saved.'],['writer','sim','ready lines','When a four is hit, a line is already waiting.'],['sim','hub','names filled in','The server fills in the real names. The live feed never waits for the AI.'],['hub','screen','ball and line','The fan gets the ball and its commentary together.']]]]
+const TOOLS=[['React and Vite','The app fans see','One small page that updates in place, served by the same server'],['Node and TypeScript','The server','The browser and server can share the scoring rules'],['Express','Requests such as login, predict and ask','Small and well known'],['ws','The live feed','Plain WebSockets, which any client can use'],['Postgres','All saved data','Its locks and unique keys enforce the rules, even with two servers'],['Redis','Messages between servers','Quick, and safe to lose, because the balls are in Postgres'],['Groq and Gemini','Judging, routing and writing','Two providers, so one can cover for the other'],['Service worker and Web Push','Offline scorecard and alerts','Built into browsers, so there is no app store']]
+const FAILS=[['A phone’s signal','A “Reconnecting” label and the last score','Reconnects, replays the missed balls, and says what was missed'],['A server','A short pause','Phones reconnect to another server. The match goes on from the next ball'],['Redis','Balls up to about a second later','Each server checks the database every second'],['The AI','Plainer commentary, and simple questions only','Uses the blocklist, plain sentences and built-in answers'],['The database','The score stops moving','Keeps trying, and the phone keeps the last scorecard']]
+const row=r=>`<tr><th>${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`
+$('tools').innerHTML=TOOLS.map(row).join('');$('fails').innerHTML=FAILS.map(row).join('')
+
+// Wires leave and enter the nearest sides, with a gentle curve.
+function wire(a,b){
+  const [ax,ay,aw,ah]=N[a],[bx,by,bw,bh]=N[b],acx=ax+aw/2,acy=ay+ah/2,bcx=bx+bw/2,bcy=by+bh/2
+  if(ax+aw<=bx||bx+bw<=ax){const r=bx>ax,x1=r?ax+aw:ax,x2=r?bx:bx+bw,o=r?-10:10,y1=acy+o,y2=bcy+o,m=(x1+x2)/2
+    // Going past a column in between: use the clear lane above the boxes.
+    if(Math.abs(x2-x1)>200&&Math.abs(acy-bcy)<60&&ay<200)return `M${acx+(r?30:-30)} ${ay}C${acx} 40 ${acx+(r?60:-60)} 40 ${(acx+bcx)/2} 40S${bcx} 40 ${bcx} ${by}`
+    return `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`}
+  const d=by>ay,o=d?-14:14,y1=d?ay+ah:ay,y2=d?by:by+bh
+  if(Math.abs(y2-y1)<60)return `M${acx+o} ${y1}L${bcx+o} ${y2}`
+  // Same column with boxes between: run down the gutter.
+  const g=ax-30;return `M${ax} ${acy+o}C${g-12} ${acy+o} ${g-12} ${bcy+o} ${bx} ${bcy+o}`}
+const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c])
+const all=[...new Set(S.flatMap(s=>s[1].map(([a,b])=>[a,b].sort().join('|'))))]
+$('map').innerHTML=`<rect class="zone" x="8" y="56" width="258" height="722" rx="10"/><rect class="zone" x="326" y="56" width="548" height="614" rx="10"/>
+<text class="zlabel" x="24" y="84">Fan’s phone or computer</text><text class="zlabel" x="350" y="84">Server</text><text class="zlabel" x="940" y="84">Outside the server</text>
+<g>${all.map(k=>`<path class="wire" data-k="${k}" d="${wire(...k.split('|'))}"/>`).join('')}</g><path class="live" id="live"/>
+${Object.entries(N).map(([id,[x,y,w,h,t,s]])=>`<g class="node" id="n-${id}" tabindex="0" role="button" aria-label="${t}: ${s}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/><text class="t" x="${x+16}" y="${y+h/2-4}">${t}</text><text class="s" x="${x+16}" y="${y+h/2+22}">${s}</text></g>`).join('')}
+<g class="tag" id="tag"><rect rx="5" height="34"/><text x="12" y="23"></text></g>
+<g id="ball"><circle r="17" fill="#c2222f" stroke="#fff" stroke-width="2.5"/><path d="M-6 -14C1 -5 1 5 -6 14M6 -14C-1 -5 -1 5 6 14" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 2.4"/></g>`
+
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches
+let story=0,step=0,playing=!still,start=0,picked=null
+const MOVE=1100,HOLD=2300
+function showDetail(id){const [,,,,t,,what,files,fail]=N[id];$('detail').innerHTML=`<h3>${t}</h3><div><b>What it does</b>${what}</div><div><b>If it fails</b>${fail}</div><div><b>Where to find it</b><code>${files}</code></div>`}
+function draw(){
+  const [,steps]=S[story],[a,b,label]=steps[step]
+  document.querySelectorAll('#stories button').forEach((e,i)=>e.setAttribute('aria-pressed',i===story))
+  $('steps').innerHTML=steps.map((s,i)=>`<li><button type="button" data-i="${i}" ${i===step?'aria-current="step"':''}><span>${esc(s[3])}</span></button></li>`).join('')
+  const used=new Set(steps.flatMap(s=>[s[0],s[1]]))
+  for(const id in N){const c=$('n-'+id).classList;c.toggle('dim',!used.has(id));c.toggle('on',id===a||id===b)}
+  const keys=new Set(steps.map(([x,y])=>[x,y].sort().join('|')))
+  document.querySelectorAll('.wire').forEach(w=>w.classList.toggle('in-story',keys.has(w.dataset.k)))
+  $('live').setAttribute('d',wire(a,b))
+  const text=$('tag').querySelector('text'),box=$('tag').querySelector('rect');text.textContent=label
+  const w=text.getComputedTextLength()+24;box.setAttribute('width',w);$('tag').dataset.w=w
+  if(!picked)showDetail(b)
+  const sc=$('scroller');if(sc.scrollWidth>sc.clientWidth){const k=sc.scrollWidth/1200,mid=(N[a][0]+N[b][0]+226)/2*k;sc.scrollTo({left:mid-sc.clientWidth/2,behavior:still?'auto':'smooth'})}
+  start=performance.now();place(still?1:0)}
+function place(t){
+  const p=$('live'),L=p.getTotalLength(),e=t<.5?2*t*t:1-(-2*t+2)**2/2,q=p.getPointAtLength(Math.max(0,L-24)*e),w=+$('tag').dataset.w
+  $('ball').setAttribute('transform',`translate(${q.x} ${q.y}) rotate(${e*540})`)
+  const [a,b]=S[story][1][step],up=N[a][0]===N[b][0]&&Math.abs(N[a][1]-N[b][1])<150
+  const x=Math.min(1196-w,Math.max(4,up?q.x+26:q.x-w/2)),y=up?q.y-17:q.y<70?q.y+24:q.y-58
+  $('tag').setAttribute('transform',`translate(${x} ${y})`)}
+function frame(now){
+  const t=now-start
+  if(!still&&t<MOVE+60)place(Math.min(1,Math.max(0,t/MOVE)))
+  if(playing&&t>MOVE+HOLD){const n=S[story][1].length;step=(step+1)%n;draw()}
+  requestAnimationFrame(frame)}
+function setPlay(v){playing=v;$('play').textContent=v?'Pause':'Play'}
+function go(d){setPlay(false);picked=null;const n=S[story][1].length;step=(step+d+n)%n;draw()}
+$('stories').innerHTML=S.map((s,i)=>`<button type="button" data-i="${i}">${s[0]}</button>`).join('')
+$('stories').onclick=e=>{const b=e.target.closest('button');if(b){story=+b.dataset.i;step=0;picked=null;draw()}}
+$('steps').onclick=e=>{const b=e.target.closest('button');if(b){setPlay(false);picked=null;step=+b.dataset.i;draw();$('steps').querySelector('[aria-current]').focus()}}
+$('play').onclick=()=>{setPlay(!playing);if(playing){picked=null;start=performance.now()}}
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1)
+const pick=e=>{const g=e.target.closest('.node');if(!g)return;picked=g.id.slice(2);setPlay(false);showDetail(picked)}
+$('map').addEventListener('click',pick)
+$('map').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}})
+// Captions for the video: [from, to, words].
+const CAPTIONS=[[0.1,1.79,"That's a six."],[1.79,6.02,"Within a second, every fan watching on a phone should see it."],[6.02,9.05,"This is how Krikbuzz Live makes that happen."],[9.45,13.09,"Krikbuzz Live is a match centre for cricket fans."],[13.09,14.72,"The live score."],[14.72,16.48,"Predictions."],[16.48,18.23,"A fan chat."],[18.23,20.83,"And questions you can ask out loud."],[21.23,24.33,"Let's follow one ball through the whole system."],[24.33,29.69,"It starts in the simulator, which bowls a new ball every two and a half seconds."],[29.69,33.07,"One set of scoring rules works out the new score."],[33.47,38.83,"Before anyone sees it, the ball is saved in Postgres, with a number."],[38.83,40.85,"This is ball forty two."],[41.25,47.32,"Then the hub sends it down an open line, called a web socket, to every fan at once."],[47.32,53.84,"In our test on one computer, the slowest of five hundred fans got it in sixty two milliseconds."],[54.24,55.87,"More fans?"],[55.87,57.84,"Add a second server."],[57.84,60.63,"Redis passes each ball across."],[60.63,65.66,"And if Redis stops, each server still checks the database every second."],[66.06,68.92,"Now a fan loses signal in a tunnel."],[68.92,73.87,"When the phone is back, it says: my last ball was forty one."],[73.87,78.93,"The server sends forty two, forty three and forty four, in order."],[78.93,80.93,"Then it goes live again."],[81.33,84.36,"Fans can guess the runs in the next over."],[84.36,86.94,"The guess locks with the first ball."],[86.94,90.85,"Get it right for ten points, or come close for three."],[91.25,94.38,"Every chat message passes three checks."],[94.38,97.65,"A limit of five messages in ten seconds."],[97.65,100.0,"A list of abusive words."],[100.0,103.12,"And an AI that understands cricket talk."],[103.12,105.86,"He smashed him, is fine."],[105.86,107.58,"A threat is not."],[107.98,112.37,"Ask a question, and the AI only chooses what to look up."],[112.37,116.57,"The server finds the answer, and writes the number itself."],[116.57,119.35,"So the AI cannot make up a score."],[119.75,122.32,"Commentary works the same way."],[122.32,127.18,"The AI writes lines with gaps, and the server fills in the real names."],[127.58,130.12,"Fans can get wicket alerts."],[130.12,134.4,"And the last scorecard still opens, with no network at all."],[134.8,137.21,"So here is the whole picture."],[137.21,139.06,"React on the phone."],[139.06,141.69,"Node and TypeScript on the server."],[141.69,144.03,"Postgres keeps the truth."],[144.03,146.29,"Redis links the servers."],[146.29,148.92,"Groq and Gemini provide the AI."],[149.32,150.84,"Why use it?"],[150.84,153.59,"The score is right, to the ball."],[153.59,156.21,"Losing signal costs you nothing."],[156.21,160.22,"And if Redis or the AI fails, the match goes on."],[160.62,163.37,"Today it plays a simulated match."],[163.37,165.92,"The next step is putting it live."],[165.92,167.7,"Krikbuzz Live."],[167.7,169.39,"Never miss a ball."]]
+const track=document.querySelector('video').addTextTrack('captions','English','en')
+for(const [from,to,words] of CAPTIONS)track.addCue(new VTTCue(from,to,words))
+track.mode='showing'
+setPlay(playing);draw();requestAnimationFrame(frame);document.fonts?.ready.then(draw)
+}
+</script>
+</body>
+</html>
