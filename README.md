@@ -57,9 +57,6 @@ Watching needs no login. Predictions, chat and Ask do.
 | Role | Local | Live site |
 |---|---|---|
 | Fan | Choose **Create an account** and use any email, such as `judge@example.com`, with a password of at least 8 characters. No email is sent | The same |
-| Admin | `ADMIN_EMAIL` and `ADMIN_PASSWORD` from your `.env`. `npm run setup` makes the password | Shared privately with the judges, because this repo is public |
-
-There is no admin screen. To try the admin role, log in through `POST /api/auth/login`, then send the token as `Authorization: Bearer <token>` to `POST /api/matches/exhibition/simulate` with `{ "action": "ball" }`. A fan's token gets a 403.
 
 ## Test
 
