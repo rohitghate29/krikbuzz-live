@@ -7,7 +7,9 @@ import { bowl, seedMatches, startSimulator } from '../server/simulator.ts'
 import { call, fan, local, pool } from './harness.ts'
 
 if (!local.skip) {
-  await pool.query("DELETE FROM matches WHERE id IN ('demo', 'exhibition')")
+  // The demo is not deleted, because other test files use it at the same time.
+  await pool.query("DELETE FROM matches WHERE id = 'exhibition'")
+  await pool.query("UPDATE matches SET next_ball_at = now() WHERE id = 'demo'")
   await seedMatches(pool)
 }
 

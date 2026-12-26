@@ -13,6 +13,7 @@ import { announce } from '../server/predictions.ts'
 import { createSummaries } from '../server/summary.ts'
 import { createPush, type Push } from '../server/push.ts'
 import { createHub, type Hub } from '../server/hub.ts'
+import { seedMatches } from '../server/simulator.ts'
 
 // Set BASE_URL to run the contract tests against a deployed site instead of a local server.
 const { BASE_URL, TEST_DATABASE_URL } = process.env
@@ -37,6 +38,8 @@ if (!base) {
   if (!TEST_DATABASE_URL) throw new Error('Set TEST_DATABASE_URL or BASE_URL')
   pool = createPool(TEST_DATABASE_URL)
   await Promise.all([migrate(pool), migrate(pool)])
+  // Any test file can be the first to run on an empty database, as in CI.
+  await seedMatches(pool)
   push = await createPush(pool, 'https://example.com', async ({ endpoint }, payload) => {
     if (alertFailure.statusCode) throw Object.assign(new Error('test failure'), { statusCode: alertFailure.statusCode })
     sentAlerts.push({ endpoint, payload })
