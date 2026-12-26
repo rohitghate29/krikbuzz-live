@@ -2,9 +2,28 @@
 
 A real-time cricket match centre. One Node service serves the API and the React app, with Postgres behind it.
 
-**Status:** complete. All mandatory features, both good-to-have ones (two server instances with Redis, AI innings summaries) and the three bonus ones (voice, offline app, wicket alerts) are built: accounts, scoring, the always-live demo match, live WebSocket feed, match screen, predictions, leaderboard, fan chat, AI commentary and "Ask the match".
+**Live site:** https://krikbuzz-live-p761.onrender.com. It runs on a free plan, so the first visit can take about a minute.
 
-See [docs/walkthrough.md](docs/walkthrough.md) for a five-minute demo and answers to likely questions.
+**More:** [five-minute demo and likely questions](docs/walkthrough.md) · [AI usage log](docs/ai-usage.md) · [architecture page](docs/architecture.html) (download it and open it in a browser)
+
+## Feature status
+
+| | Feature | Status | In the app | Main code |
+|---|---|---|---|---|
+| M1 | Accounts, with fan and admin roles | Done | Account button | `server/auth.ts` |
+| M2 | Live feed and scoreboard | Done | Live, Card | `shared/cricket.ts`, `server/simulator.ts` |
+| M3 | Real-time delivery and missed balls | Done | Live | `server/hub.ts` |
+| M4 | Predictions and live leaderboard | Done | Predict | `server/predictions.ts` |
+| M5 | Fan chat, rate limit and AI moderation | Done | Chat | `server/chat.ts`, `server/moderation.ts` |
+| M6 | AI commentary and "Ask the match" | Done | Live, Ask | `server/commentary.ts`, `server/ask.ts` |
+| M7 | Mobile screens, loading and error states, accessibility basics | Done | Everywhere | `web/src` |
+| G1 | Two server instances with Redis | Done and tested. The live site runs one instance | | `server/relay.ts` |
+| G2 | AI innings summary with three highlights | Done | Live, after an innings | `server/summary.ts` |
+| Bonus | Wicket notifications | Done | Bell button | `server/push.ts` |
+| Bonus | Installable app with an offline scorecard | Done | Live, Card | `web/public/sw.js` |
+| Bonus | "Ask the match" by voice | Done, in browsers with speech recognition | Ask | `web/src/voice.ts` |
+
+Features beyond the problem statement are under [Extras](#extras), and what is not covered is under [Known limits](docs/walkthrough.md#known-limits).
 
 ## Run it locally
 
@@ -23,6 +42,17 @@ To run the parts separately, use `npm run db` in one terminal, then `npm run bui
 Open http://localhost:3000. For live reload, keep `npm run db` running, run `npm run dev` and `npm run dev:web` in two terminals and open http://localhost:5173.
 
 `npm run setup` writes `.env`, including the password for the local admin account.
+
+## Test logins
+
+Watching needs no login. Predictions, chat and Ask do.
+
+| Role | Local | Live site |
+|---|---|---|
+| Fan | Choose **Create an account** and use any email, such as `judge@example.com`, with a password of at least 8 characters. No email is sent | The same |
+| Admin | `ADMIN_EMAIL` and `ADMIN_PASSWORD` from your `.env`. `npm run setup` makes the password | Shared privately with the judges, because this repo is public |
+
+There is no admin screen. To try the admin role, log in through `POST /api/auth/login`, then send the token as `Authorization: Bearer <token>` to `POST /api/matches/exhibition/simulate` with `{ "action": "ball" }`. A fan's token gets a 403.
 
 ## Test
 
