@@ -26,8 +26,10 @@ if (!llm) console.warn('No GROQ_API_KEY or GEMINI_API_KEY is set, so AI features
 const backgroundLlm = createLlm(providersFrom(process.env, true))
 const commentary = await createCommentary(pool, backgroundLlm)
 const summaries = createSummaries(pool, backgroundLlm)
-const { RAILWAY_PUBLIC_DOMAIN } = process.env
-const push = await createPush(pool, RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : 'https://example.com')
+// Each host sets its own variable.
+const { RAILWAY_PUBLIC_DOMAIN, RENDER_EXTERNAL_URL } = process.env
+const siteUrl = RENDER_EXTERNAL_URL ?? (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : 'https://example.com')
+const push = await createPush(pool, siteUrl)
 const hub = createHub(pool, process.env.REDIS_URL)
 const onBall = (ball: BallMessage) => announce(pool, hub, ball, push, summaries)
 const server = createApp({ pool, jwtSecret: JWT_SECRET, hub, llm, onBall, comment: commentary.comment, push, summaries }).listen(Number(PORT), (err) => {
