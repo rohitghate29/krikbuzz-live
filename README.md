@@ -4,7 +4,7 @@ A real-time cricket match centre. One Node service serves the API and the React 
 
 **Live site:** https://krikbuzz-live-p761.onrender.com. It runs on a free plan, so the first visit can take about a minute.
 
-**More:** [five-minute demo and likely questions](docs/walkthrough.md) · [AI usage log](docs/ai-usage.md) · [architecture page](docs/architecture.html) (download it and open it in a browser)
+**More:** [five-minute demo and likely questions](docs/walkthrough.md) · [AI usage log](docs/ai-usage.md) · [architecture](architecture.md) · [interactive diagram](docs/architecture.html) (download it and open it in a browser)
 
 ## Test Login
 
