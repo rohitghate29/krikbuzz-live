@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ALERT_HOURS } from '../../shared/messages.ts'
 import { api } from './api.ts'
+import { Icon } from './Icon.tsx'
 
 const UNTIL_KEY = 'krikbuzz.alertsUntil'
 const isSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
@@ -51,12 +52,20 @@ export function Alerts({ id }: { id: string }) {
 
   if (!ready) return null
   return (
-    <div className="alerts">
-      <button type="button" className="quiet" disabled={busy} onClick={() => void toggle()}>
-        {isOn ? 'Turn off wicket alerts' : 'Get wicket alerts'}
+    <>
+      <button
+        type="button"
+        className={isOn ? 'icon-button on' : 'icon-button'}
+        aria-label={isOn ? 'Turn off wicket alerts' : 'Get wicket alerts'}
+        title={isOn ? `Wicket alerts are on for up to ${ALERT_HOURS} hours` : 'Get wicket alerts'}
+        disabled={busy}
+        onClick={() => void toggle()}
+      >
+        <Icon name="Bell" />
       </button>
-      <span>{isOn ? `On for up to ${ALERT_HOURS} hours` : ''}</span>
-      <p role="alert">{error}</p>
-    </div>
+      <p className="stage-note" role="alert">
+        {error}
+      </p>
+    </>
   )
 }

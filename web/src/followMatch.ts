@@ -1,5 +1,5 @@
 import type { Match } from '../../shared/cricket.ts'
-import { advance, dropOldestOver, whatYouMissed } from '../../shared/follow.ts'
+import { advance, dropOldestOver, whatYouMissed, type Missed } from '../../shared/follow.ts'
 import type { BallMessage, ChatMessage, InningsSummary } from '../../shared/messages.ts'
 import type { LeaderboardEntry, LeaderboardMessage } from '../../shared/predictions.ts'
 import type { MatchDetail } from '../../server/matches.ts'
@@ -21,7 +21,7 @@ export type LiveMatch =
       balls: BallMessage[]
       leaderboard: LeaderboardEntry[] | null
       // What happened while the fan was away.
-      missed: string | null
+      missed: Missed | null
       // How long the latest live ball took to arrive, in ms.
       delay: number | null
     }
@@ -41,7 +41,7 @@ export function followMatch(
   let seq = 0
   // The last ball seen before the fan went away. Null while they are watching.
   let lastSeen: number | null = null
-  let missed: string | null = null
+  let missed: Missed | null = null
   let missedTimer: number | undefined
   let delay: number | null = null
   let clockOffset: number | null = null

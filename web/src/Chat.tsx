@@ -1,13 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { MAX_CHAT_LENGTH, type ChatMessage } from '../../shared/messages.ts'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { MAX_CHAT_LENGTH, type BallMessage, type ChatMessage } from '../../shared/messages.ts'
 import type { User } from '../../server/auth.ts'
 import { api } from './api.ts'
+import { Icon } from './Icon.tsx'
 import type { OnEvent } from './MatchCentre.tsx'
 
 const KEEP = 200
 
 type Props = {
   id: string
+  // Shown between the messages, at the time they fell.
+  wickets: BallMessage[]
   connected: boolean
   onEvent: OnEvent
   isOpen: boolean
@@ -21,7 +24,7 @@ function merge(old: ChatMessage[], added: ChatMessage[]) {
   return [...byId.values()].sort((a, b) => a.id - b.id).slice(-KEEP)
 }
 
-export function Chat({ id, connected, onEvent, isOpen, user, onLogin }: Props) {
+export function Chat({ id, wickets, connected, onEvent, isOpen, user, onLogin }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [text, setText] = useState('')
@@ -53,7 +56,17 @@ export function Chat({ id, connected, onEvent, isOpen, user, onLogin }: Props) {
   // Stay at the newest message, unless the fan has scrolled up to read.
   useLayoutEffect(() => {
     if (isOpen && followsNewest.current && list.current) list.current.scrollTop = list.current.scrollHeight
-  }, [messages, isOpen, error])
+  }, [messages, wickets.length, isOpen, error])
+
+  // Turning the phone changes the height of the list.
+  const hasMessages = messages.length > 0
+  useEffect(() => {
+    const el = list.current
+    if (!el) return
+    const observer = new ResizeObserver(() => followsNewest.current && (el.scrollTop = el.scrollHeight))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasMessages])
 
   async function send(event: FormEvent) {
     event.preventDefault()
@@ -73,8 +86,13 @@ export function Chat({ id, connected, onEvent, isOpen, user, onLogin }: Props) {
     input.current?.focus()
   }
 
+  const started = messages[0]?.at ?? ''
+  // Only the latest one between two messages, or a quiet chat would fill up with wickets.
+  const fellBetween = (from: string, to: string) => wickets.findLast(({ at }) => at > from && at <= to)
+
   return (
     <div className="chat">
+      <h2>Fan chat</h2>
       {messages.length ? (
         <ol
           ref={list}
@@ -87,17 +105,21 @@ export function Chat({ id, connected, onEvent, isOpen, user, onLogin }: Props) {
             if (el.clientHeight) followsNewest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
           }}
         >
-          {messages.map((message) => (
-            <li key={message.id} className={message.userId === user?.id ? 'mine' : ''}>
-              <span>
-                <b>{message.name}</b>{' '}
-                <time dateTime={message.at}>
-                  {new Date(message.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                </time>
-              </span>
-              <p>{message.text}</p>
-            </li>
+          {messages.map((message, i) => (
+            <Fragment key={message.id}>
+              <Wicket ball={fellBetween(messages[i - 1]?.at ?? started, message.at)} />
+              <li className={message.userId === user?.id ? 'mine' : ''}>
+                <span>
+                  <b>{message.name}</b>{' '}
+                  <time dateTime={message.at}>
+                    {new Date(message.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                  </time>
+                </span>
+                <p>{message.text}</p>
+              </li>
+            </Fragment>
           ))}
+          <Wicket ball={fellBetween(messages.at(-1)!.at, '~')} />
         </ol>
       ) : (
         <p className="empty" role="status">
@@ -126,8 +148,8 @@ export function Chat({ id, connected, onEvent, isOpen, user, onLogin }: Props) {
             enterKeyHint="send"
             aria-describedby="chat-error"
           />
-          <button type="submit" disabled={sending || !text.trim()}>
-            {sending ? 'Sending' : 'Send'}
+          <button type="submit" className="send" aria-label={sending ? 'Sending' : 'Send'} disabled={sending || !text.trim()}>
+            <Icon name="Send" />
           </button>
         </form>
       ) : (
@@ -136,5 +158,17 @@ export function Chat({ id, connected, onEvent, isOpen, user, onLogin }: Props) {
         </button>
       )}
     </div>
+  )
+}
+
+function Wicket({ ball }: { ball: BallMessage | undefined }) {
+  if (!ball) return null
+  return (
+    <li className="fell">
+      <span>{ball.wicket!.out} is out</span>
+      <span>
+        {ball.score.runs}/{ball.score.wickets}
+      </span>
+    </li>
   )
 }

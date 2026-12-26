@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { newMatch, type Match } from '../shared/cricket.ts'
 import type { BallMessage } from '../shared/messages.ts'
-import { answerQuery, commonIntent, type Query } from '../server/ask.ts'
+import { answerQuery, commonIntent, figureOf, type Query } from '../server/ask.ts'
 import { fixtures } from '../server/fixtures.ts'
 import { bowl, playBall } from '../server/simulator.ts'
 import { call, createMatch, fakeAi, fan, local, pool } from './harness.ts'
@@ -68,15 +68,22 @@ test('answers match a recount of the balls, at every stage of a match', () => {
     const most = Math.max(0, ...wickets.values())
     if (most) for (const [name, n] of wickets) assert.equal(say({ intent: 'topWicketTaker' }).includes(`${name} (${n}/`), n === most)
 
+    if (best) assert.equal(figureOf('topScorer', say({ intent: 'topScorer' })), `${best}`)
+    if (most) assert.equal(figureOf('topWicketTaker', say({ intent: 'topWicketTaker' }))?.split('/')[0], `${most}`)
+
     const last = balls.at(-1)!
     const inOver = balls.filter((b) => b.innings === last.innings && b.over === last.over)
     const overAnswer = say({ intent: 'over', over: last.over, innings: last.innings })
     const total = inOver.reduce((sum, b) => sum + b.runs, 0)
+    assert.equal(figureOf('over', overAnswer), `${total}`)
     assert.match(overAnswer, new RegExp(`for ${total} runs? and ${inOver.filter((b) => b.wicket).length} wicket`))
     if (!last.result && last.innings === match.innings.length) {
+      assert.equal(figureOf('score', say({ intent: 'score' })), `${last.score.runs}/${last.score.wickets}`)
+      assert.equal(figureOf('runRate', say({ intent: 'runRate' })), last.score.runRate.toFixed(2))
       assert.ok(say({ intent: 'score' }).includes(`${last.score.runs}/${last.score.wickets} after ${last.score.overs}`))
     }
     if (last.innings === 2 && !match.result) {
+      assert.equal(figureOf('chase', say({ intent: 'chase' })), `${last.score.target! - last.score.runs}`)
       assert.ok(say({ intent: 'chase' }).includes(`need ${last.score.target! - last.score.runs} run`))
     }
     const wicket = balls.findLast((b) => b.wicket)
@@ -121,9 +128,11 @@ test('the AI cannot put words or numbers in an answer', local, async () => {
   // Extra fields from the AI are ignored.
   const sneaky = await withAi(route({ intent: 'score', answer: 'The score is 500/0' } as Query), () => ask(token, question, id))
   assert.ok(!sneaky.body.answer.includes('500') && !sneaky.body.refused)
+  assert.ok(sneaky.body.answer.includes(sneaky.body.figure))
 
   const both = await withAi(route({ intent: 'score' }, { intent: 'topScorer' }), () => ask(token, question, id))
   assert.match(both.body.answer, /overs.*top scorer/)
+  assert.equal(both.body.figure, null)
 
   for (const answer of [route(), route({ intent: 'player', player: 'Sachin Tendulkar' })]) {
     const { status, body } = await withAi(answer, () => ask(token, question, id))

@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { User } from '../../server/auth.ts'
 import { api } from './api.ts'
+import { Icon } from './Icon.tsx'
 import { canListen, listen, speak } from './voice.ts'
 
-const IDEAS = ['Who is the top scorer?', 'What was the last wicket?', 'How many runs are needed?', 'Who has the most wickets?']
+// Short labels for questions the server knows without the AI.
+const IDEAS = [
+  { label: 'Top scorer?', question: 'Who is the top scorer?' },
+  { label: 'Last wicket?', question: 'What was the last wicket?' },
+  { label: 'Most wickets?', question: 'Who has taken the most wickets?' },
+  { label: 'Run rate?', question: 'What is the run rate?' },
+]
 
-type Exchange = { id: number; question: string; answer?: string; failed?: boolean }
+type Answer = { answer: string; refused: boolean; figure: string | null }
+type Exchange = { id: number; question: string; failed?: boolean } & Partial<Answer>
 
-export function Ask({ id, user, onLogin }: { id: string; user: User | null; onLogin: () => void }) {
+type Props = { id: string; user: User | null; onLogin: () => void; onCard: () => void }
+
+export function Ask({ id, user, onLogin, onCard }: Props) {
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -41,7 +51,7 @@ export function Ask({ id, user, onLogin }: { id: string; user: User | null; onLo
     setBusy(true)
     let result: Partial<Exchange>
     try {
-      result = { answer: (await api<{ answer: string }>(`/matches/${id}/ask`, { question })).answer }
+      result = await api<Answer>(`/matches/${id}/ask`, { question })
       setText('')
     } catch (err) {
       result = { answer: (err as Error).message, failed: true }
@@ -55,53 +65,76 @@ export function Ask({ id, user, onLogin }: { id: string; user: User | null; onLo
   return (
     <div className="ask">
       <h2>Ask the match</h2>
-      <p>Answers come only from this match's live data.</p>
-      <form
-        className="inline-form"
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault()
-          void ask(text)
-        }}
-      >
-        <label className="sr-only" htmlFor="ask-text">
-          Your question
-        </label>
-        <input
-          id="ask-text"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          maxLength={300}
-          placeholder="Ask about this match"
-          autoComplete="off"
-          enterKeyHint="send"
-        />
-        <button type="submit" disabled={busy || !text.trim()}>
-          Ask
-        </button>
-      </form>
-      {canListen && (
-        <button type="button" className={isListening ? 'mic listening' : 'mic'} disabled={busy} onClick={() => void askByVoice()}>
-          {isListening ? 'Listening. Tap to stop' : 'Ask by voice'}
-        </button>
-      )}
-      <p className="error" role="alert">
-        {voiceError}
-      </p>
-      <div className="ideas">
-        {IDEAS.map((idea) => (
-          <button key={idea} type="button" disabled={busy} onClick={() => void ask(idea)}>
-            {idea}
-          </button>
-        ))}
-      </div>
+      <p className="soft">Answers come only from this match's live data.</p>
       <ol className="answers" aria-live="polite">
         {exchanges.map((e) => (
-          <li key={e.id}>
-            <b>{e.question}</b>
-            <p className={e.failed ? 'error' : ''}>{e.answer ?? 'Looking it up…'}</p>
+          <li key={e.id} className={e.refused ? 'refused' : ''}>
+            <h3>{e.question}</h3>
+            <div>
+              {e.figure && <strong aria-hidden="true">{e.figure}</strong>}
+              <p className={e.failed ? 'error' : ''}>{e.answer ?? 'Looking it up…'}</p>
+            </div>
+            {e.answer && !e.failed && !e.refused && (
+              <button type="button" className="link" onClick={onCard}>
+                See the scorecard
+              </button>
+            )}
           </li>
         ))}
       </ol>
+      <div className="ask-controls">
+        <div className="ideas">
+          {IDEAS.map(({ label, question }) => (
+            <button key={label} type="button" disabled={busy} onClick={() => void ask(question)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {canListen && (
+          <div className="voice">
+            <button
+              type="button"
+              className={isListening ? 'mic listening' : 'mic'}
+              aria-label={isListening ? 'Stop listening' : 'Ask by voice'}
+              disabled={busy}
+              onClick={() => void askByVoice()}
+            >
+              <Icon name="Ask" size={34} />
+            </button>
+            <p>
+              <b>{isListening ? 'Listening. Tap to stop' : 'Tap and ask out loud'}</b>
+              <br />
+              <span className="soft">The answer is read back to you.</span>
+            </p>
+          </div>
+        )}
+        <p className="error" role="alert">
+          {voiceError}
+        </p>
+        <form
+          className="inline-form"
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault()
+            void ask(text)
+          }}
+        >
+          <label className="sr-only" htmlFor="ask-text">
+            Your question
+          </label>
+          <input
+            id="ask-text"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            maxLength={300}
+            placeholder={canListen ? 'Or type your question' : 'Type your question'}
+            autoComplete="off"
+            enterKeyHint="send"
+          />
+          <button type="submit" className="send" aria-label="Ask" disabled={busy || !text.trim()}>
+            <Icon name="Send" />
+          </button>
+        </form>
+      </div>
     </div>
   )
 }

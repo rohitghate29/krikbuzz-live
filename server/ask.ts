@@ -165,6 +165,21 @@ export function answerQuery(match: Match, query: Query, balls: BallMessage[]): s
   }
 }
 
+// The number shown large beside an answer. It is read out of the answer itself, so the two always agree.
+const FIGURES: Partial<Record<Intent, RegExp>> = {
+  score: /(\d+\/\d+) after/,
+  topScorer: /\((\d+) off/,
+  topWicketTaker: /\((\d+\/\d+)\)/,
+  over: /for (\d+) runs?/,
+  currentOver: /for (\d+) runs?/,
+  biggestOver: /for (\d+) runs?/,
+  lastWicket: /at (\d+\/\d+)/,
+  chase: /need (\d+) runs?/,
+  runRate: /at ([\d.]+) runs/,
+}
+
+export const figureOf = (intent: Intent, answer: string) => answer.match(FIGURES[intent] ?? /^$/)?.[1] ?? null
+
 function battingLine(b: Batter) {
   const sixes = `${b.sixes} ${b.sixes === 1 ? 'six' : 'sixes'}`
   return `${b.name} ${b.out ? 'made' : 'has'} ${count(b.runs, 'run')} off ${count(b.balls, 'ball')} with ${count(b.fours, 'four')} and ${sixes}, ${b.out ? `out ${b.out}` : 'not out'}.`
@@ -249,6 +264,7 @@ export function createAsk(pool: pg.Pool, { requireUser }: Auth, llm: Llm | null)
         return void res.json({
           answer: 'I could not work out that question just now. Try a simple one, such as "What is the score?" or "Who is the top scorer?"',
           refused: true,
+          figure: null,
         })
       }
       // Balls were bowled while the AI was thinking.
@@ -264,7 +280,10 @@ export function createAsk(pool: pg.Pool, { requireUser }: Auth, llm: Llm | null)
     const balls = rows.map((row) => row.message)
     const answers = queries.map((query) => answerQuery(match, query, balls))
     const known = [...new Set(answers.filter((answer) => answer !== null))]
-    res.json(known.length ? { answer: known.join(' '), refused: false } : { answer: REFUSAL, refused: true })
+    if (!known.length) return void res.json({ answer: REFUSAL, refused: true, figure: null })
+    // Two answers have no single main number.
+    const figure = queries.length === 1 ? figureOf(queries[0]!.intent, known[0]!) : null
+    res.json({ answer: known.join(' '), refused: false, figure })
   })
 
   return router

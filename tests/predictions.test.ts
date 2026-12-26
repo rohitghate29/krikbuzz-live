@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import WebSocket from 'ws'
 import { applyBall, currentInnings, newMatch, type Match } from '../shared/cricket.ts'
 import type { BallMessage } from '../shared/messages.ts'
-import { BUCKETS, endsOver, nextOver, openRun, pointsFor, type Bucket } from '../shared/predictions.ts'
+import { BUCKETS, endsOver, nextOver, openRun, pointsFor, recentBuckets, type Bucket } from '../shared/predictions.ts'
 import { fixtures } from '../server/fixtures.ts'
 import { announce } from '../server/predictions.ts'
 import { bowl } from '../server/simulator.ts'
@@ -57,6 +57,18 @@ test('an over is locked from its first delivery, even a wide', () => {
   assert.equal(nextOver(inLastOver(second)), null)
   assert.equal(openRun(second, 1, 20), null)
   assert.deepEqual(nextOver({ ...second, result: 'Match tied' }), { runNo: 5, innings: 1, over: 1 })
+})
+
+test('recent buckets count only finished overs', () => {
+  const start = newMatch(fixtures[0]!.teams, 1, 0)
+  const inn = start.innings[0]!
+  const withOvers = (overRuns: number[], bowler: string | null, wickets = 2): Match => ({ ...start, innings: [{ ...inn, overRuns, bowler, wickets }] })
+  assert.deepEqual(recentBuckets(start), { overs: 0, counts: [0, 0, 0] })
+  assert.deepEqual(recentBuckets(withOvers([5, 6, 11], null)), { overs: 3, counts: [1, 1, 1] })
+  // The over being bowled is left out, unless the innings has ended in it.
+  assert.deepEqual(recentBuckets(withOvers([5, 6, 11], 'A')), { overs: 2, counts: [1, 1, 0] })
+  assert.deepEqual(recentBuckets(withOvers([5, 6, 11], 'A', 10)), { overs: 3, counts: [1, 1, 1] })
+  assert.deepEqual(recentBuckets(withOvers([20, 1, 1, 1, 1, 1, 1, 1, 1], null)), { overs: 8, counts: [8, 0, 0] })
 })
 
 test('predictions need a login, a real match and valid values', async () => {
@@ -133,7 +145,7 @@ test('points arrive after the over, and the leaderboard is sent live', local, as
   socket.close()
 })
 
-test('when the match repeats, the same over can be predicted again and points carry on', local, async () => {
+test('when the match repeats, the same over can be predicted again and the leaderboard starts again', local, async () => {
   const id = await createMatch()
   const { token } = await signUp()
   await predict(id, token, 1)
@@ -141,13 +153,27 @@ test('when the match repeats, the same over can be predicted again and points ca
   await predict(id, token, 20, '6-10', 2)
   await bowlUntil(id, (ball) => ball.result !== null)
 
+  const board = async () => (await call(`/api/matches/${id}/leaderboard`, { token })).body
+  const pointsOf = async (runNo: number) =>
+    (await call(`/api/matches/${id}/predictions`, { token })).body.predictions
+      .filter((p: { runNo: number }) => p.runNo === runNo)
+      .reduce((sum: number, p: { points: number | null }) => sum + (p.points ?? 0), 0)
+  // The final table stays up until the next match starts.
+  assert.equal((await board()).me.points, await pointsOf(1))
+
   const again = await predict(id, token, 1)
   assert.equal(again.status, 201)
   assert.equal(again.body.prediction.runNo, 2)
+  const first = (await bowl(pool, id))!
+  assert.equal(first.runNo, 2)
+  // Same fan, new match: nothing is carried over.
+  const { me } = await board()
+  assert.deepEqual([me.points, me.predictions], [0, 0])
   await bowlUntil(id, endsOver)
 
   const { predictions } = (await call(`/api/matches/${id}/predictions`, { token })).body
-  const total = predictions.reduce((sum: number, p: { points: number | null }) => sum + (p.points ?? 0), 0)
   for (const p of predictions) assert.equal(p.points, p.overRuns === null ? null : pointsFor(p.bucket, p.overRuns))
-  assert.equal((await call(`/api/matches/${id}/leaderboard`, { token })).body.me.points, total)
+  assert.equal((await board()).me.points, await pointsOf(2))
+  // The first match's picks are still stored.
+  assert.equal(predictions.filter((p: { runNo: number }) => p.runNo === 1).length, 2)
 })

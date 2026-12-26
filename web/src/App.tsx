@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { User } from '../../server/auth.ts'
 import { ApiError, api, clearToken, getToken } from './api.ts'
 import { AuthForm } from './AuthForm.tsx'
+import { Icon } from './Icon.tsx'
 import { MatchCentre } from './MatchCentre.tsx'
 
 type Session = { status: 'loading' } | { status: 'guest' } | { status: 'error'; message: string } | { status: 'in'; user: User }
@@ -37,53 +38,32 @@ export function App() {
     return () => window.removeEventListener('online', retry)
   }, [failed])
 
+  const label = { in: 'Your account', guest: 'Log in', loading: 'Loading your account', error: 'Retry login' }[session.status]
+  const account = (
+    <button
+      type="button"
+      className={session.status === 'in' ? 'icon-button on' : 'icon-button'}
+      aria-label={label}
+      title={session.status === 'error' ? session.message : label}
+      disabled={session.status === 'loading'}
+      onClick={() => (session.status === 'error' ? void restore() : dialog.current?.showModal())}
+    >
+      <Icon name="User" />
+    </button>
+  )
+
   return (
     <>
-      <header className="topbar">
-        <span className="brand">
-          <img src="/ball.svg" alt="" width="28" height="28" />
-          Krikbuzz Live
-        </span>
-        {session.status === 'in' && (
-          <div className="account">
-            <span className="name">{session.user.name}</span>
-            {session.user.role === 'admin' && <span className="role">Admin</span>}
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => {
-                clearToken()
-                setSession({ status: 'guest' })
-              }}
-            >
-              Log out
-            </button>
-          </div>
-        )}
-        {session.status === 'loading' && <span role="status">Loading your account…</span>}
-        {session.status === 'guest' && (
-          <button type="button" className="quiet" onClick={() => dialog.current?.showModal()}>
-            Log in
-          </button>
-        )}
-        {session.status === 'error' && (
-          <button type="button" className="quiet" title={session.message} onClick={() => void restore()}>
-            Retry login
-          </button>
-        )}
-      </header>
-
-      <main>
-        <MatchCentre
-          id="demo"
-          user={session.status === 'in' ? session.user : null}
-          onLogin={() => dialog.current?.showModal()}
-        />
-      </main>
+      <MatchCentre
+        id="demo"
+        user={session.status === 'in' ? session.user : null}
+        onLogin={() => dialog.current?.showModal()}
+        account={account}
+      />
 
       <dialog ref={dialog} aria-labelledby="auth-title">
         <button type="button" className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
-          ×
+          <Icon name="Close" />
         </button>
         {session.status === 'guest' && (
           <AuthForm
@@ -92,6 +72,25 @@ export function App() {
               setSession({ status: 'in', user })
             }}
           />
+        )}
+        {session.status === 'in' && (
+          <section className="auth">
+            <h2 id="auth-title">{session.user.name}</h2>
+            <p>
+              {session.user.email}
+              {session.user.role === 'admin' && ' (admin)'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                dialog.current?.close()
+                clearToken()
+                setSession({ status: 'guest' })
+              }}
+            >
+              Log out
+            </button>
+          </section>
         )}
       </dialog>
     </>

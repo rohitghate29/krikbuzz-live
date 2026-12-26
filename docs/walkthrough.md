@@ -3,12 +3,13 @@
 ## Five-minute demo
 
 1. Open the live link on a phone. The match is already on. Point out the delivery time beside "Live".
-2. Turn on flight mode for 20 seconds, then turn it off. The score catches up, and a note says what you missed.
-3. Log in and pick a bucket on **Predict**. Wait for the over to end and watch the points arrive.
+2. Turn on flight mode for 20 seconds, then turn it off. The floodlights go off while you are away. Then the score catches up, and the app shows the balls you missed, if there were at least six.
+3. Log in and pick a bucket on **Predict**, then lock it in. Wait for the over to end and watch the points arrive.
 4. On **Chat**, send a normal message, then an abusive one. The second is blocked.
 5. On **Ask**, try "Who is the top scorer?", then "How many runs did Virat Kohli make?". The first is answered and the second refused. Then ask something by voice.
-6. Turn on wicket alerts. The next wicket sends one.
-7. Run `npm run load-test -- <live link> 50 30` and show the result.
+6. Tap the bell to turn on wicket alerts. The next wicket sends one.
+7. Turn the phone on its side for the full-screen score and chat.
+8. Run `npm run load-test -- <live link> 50 30` and show the result.
 
 ## The three questions we were told to expect
 
@@ -34,7 +35,7 @@ These are estimates, not measurements. The most tested here is 500 fans on one c
 1. **Chat.** Every message goes to every fan. 100 messages a second to 100,000 fans is 10 million sends a second. Fix: split fans into rooms, or show each fan a sample.
 2. **Everyone reconnecting at once**, for example after a release. Each one reads the database. Browsers already wait a random time, up to 15 seconds. Next fix: keep the latest balls in memory.
 3. **Connections.** One Node process cannot hold them all, so add instances. Redis already links them, and any fan can use any instance.
-4. **The leaderboard**, which adds up every prediction after each over. Fix: keep a running total per fan.
+4. **The leaderboard**, which adds up every prediction of the match after each over. Fix: keep a running total per fan.
 5. **The free AI limits**, which chat moderation would pass almost at once. Fix: a paid plan. Until then, the blocklist decides alone.
 
 Balls themselves are cheap: one small message to each fan every 2.5 seconds.

@@ -25,13 +25,15 @@ const Predict = z.object({
 
 const COLUMNS = 'run_no AS "runNo", innings, over, bucket, over_runs AS "overRuns", points'
 
-// Points from every playing of the match count, so demo fans do not start again every ten minutes.
-// shortcut: adds up all predictions each time, keep a running total per fan once that gets slow.
+// Only the playing of the match that is on now counts, so every match starts level. Older points stay stored.
+// After a result, the final table is shown until the next match's first ball.
+// shortcut: adds up the match's predictions each time, keep a running total per fan once that gets slow.
 const RANKED = `
   SELECT rank() OVER (ORDER BY sum(coalesce(points, 0)) DESC)::int AS rank, user_id AS "userId", name,
          sum(coalesce(points, 0))::int AS points, count(points)::int AS predictions
   FROM predictions JOIN users ON users.id = user_id
-  WHERE match_id = $1 GROUP BY user_id, name`
+  WHERE match_id = $1 AND run_no = (SELECT (state ->> 'runNo')::int FROM matches WHERE id = $1)
+  GROUP BY user_id, name`
 
 async function topFans(pool: pg.Pool, matchId: string, limit: number) {
   const { rows } = await pool.query<LeaderboardEntry>(`${RANKED} ORDER BY rank, name, user_id LIMIT $2`, [matchId, limit])

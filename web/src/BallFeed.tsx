@@ -6,7 +6,7 @@ import type { BallMessage } from '../../shared/messages.ts'
 const Row = memo(function Row({ ball }: { ball: BallMessage }) {
   const big = ball.wicket ? 'wicket' : ball.batRuns === 6 ? 'six' : ball.batRuns === 4 ? 'four' : ''
   return (
-    <li className={`ball-row ${big}`}>
+    <li className={`ball-row ${big}`} id={`ball-${ball.seq}`}>
       <span className="ball-no">
         {ball.over - 1}.{ball.ball}
       </span>

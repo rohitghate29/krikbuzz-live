@@ -69,10 +69,10 @@ To check the real AI, put a key in `.env` and run `npm run ai-check -- moderatio
 | `POST /api/matches/:id/simulate` | Admin | `{ action }` is `start` (default), `stop` or `ball`. Stopping `demo` is a 409 |
 | `POST /api/matches/:id/predictions` | Logged in | `{ innings, over, bucket }` gives 201 `{ prediction }`, or 409 if the over has started or was already predicted |
 | `GET /api/matches/:id/predictions` | Logged in | `{ predictions }`, your last 20 |
-| `GET /api/matches/:id/leaderboard` | Everyone | `{ leaderboard, me }`, the top 100 and your own row if you are logged in |
+| `GET /api/matches/:id/leaderboard` | Everyone | `{ leaderboard, me }`, the top 100 of the match that is on now, and your own row if you are logged in |
 | `GET /api/matches/:id/chat` | Everyone | `{ messages }`, the last 50 |
 | `POST /api/matches/:id/chat` | Logged in | `{ text }` gives 201 `{ message }`, 422 if it is abusive, or 429 after 5 messages in 10 seconds |
-| `POST /api/matches/:id/ask` | Logged in | `{ question }` gives `{ answer, refused }`, or 429 after 10 questions in a minute |
+| `POST /api/matches/:id/ask` | Logged in | `{ question }` gives `{ answer, refused, figure }`, or 429 after 10 questions in a minute |
 | `GET /api/push/key` | Everyone | `{ key }`, needed by the browser to subscribe |
 | `POST /api/matches/:id/alerts` | Everyone | A browser push subscription. Turns on wicket alerts for 3 hours |
 | `POST /api/matches/:id/alerts/stop` | Everyone | `{ endpoint }` turns them off |
@@ -104,14 +104,14 @@ Errors always look like `{ "error": "..." }`.
 - An over locks at its first delivery, even a wide. Any later over can be predicted, though the app only offers the next one.
 - One prediction per fan per over, enforced by the database. It cannot be changed.
 - If the innings ends partway through an over, the over is scored on the runs it had. An over that is never bowled gives no points.
-- When the match repeats, the same over can be predicted again, and points add up across matches.
+- When the match repeats, the same over can be predicted again. The leaderboard counts only the match that is on now, so everyone starts level. Points from older matches stay in the database.
 - Over 1 of a new match only opens for the 2.5 seconds after a result, because the demo has no breaks.
 
 Why there is no lock race: a ball is shown to fans only after it is saved, and a prediction is accepted only if the saved match says its over has not started. So nobody can predict an over after seeing any of it.
 
 ## How the AI is stopped from inventing statistics
 
-The AI never writes a number or a name that fans see.
+The AI never writes a number or a name that fans see. The large `figure` beside an answer is read out of the server's own sentence, so the two always agree.
 
 **Ask the match**
 
@@ -163,7 +163,10 @@ Voice, installing and alerts need HTTPS, or `localhost`.
 ## Extras
 
 - **Win chance:** each fan's browser plays out the rest of the match 400 times after every ball, so it costs the server nothing. Every fan sees the same figure.
-- **What you missed:** a fan who misses six or more balls gets a short note with the runs, wickets and current score.
+- **What you missed:** a fan who misses six or more balls sees the score they left at, the score now, and the balls in between. On a tab other than Live, it is a line of text first.
+- **Big moments:** a row of the latest wickets and boundaries and the biggest over. Tapping a wicket opens it in full.
+- **Fours, sixes, wickets and ducks:** each has its own two-second animation behind the score. They are from LottieFiles, by Rahul, Siyad Km and Jill Vora, and their license is in `web/public/animations-license.txt`. They play even on devices set to reduce motion, because they are small and short. Everything else in the app respects that setting.
+- **Full screen:** turning a phone on its side shows the score beside the chat. There is a button for it too.
 - **Delivery time:** the number beside "Live" is how long the last ball took to arrive, corrected for the phone's clock.
 
 ## How a reconnecting fan gets missed balls

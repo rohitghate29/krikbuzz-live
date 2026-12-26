@@ -45,6 +45,13 @@ export function nextOver(match: Match) {
   return innings === 1 ? { runNo, innings: 2, over: 1 } : null
 }
 
+/** How often each bucket came up in the last few finished overs of the match. */
+export function recentBuckets(match: Match, howMany = 8) {
+  const finished = match.innings.flatMap((inn) => (inn.bowler && !match.result && inn.wickets < 10 ? inn.overRuns.slice(0, -1) : inn.overRuns))
+  const last = finished.slice(-howMany).map(bucketFor)
+  return { overs: last.length, counts: BUCKETS.map((bucket) => last.filter((b) => b === bucket).length) }
+}
+
 /** True if this ball finished its over, or finished the innings partway through one. */
 export const endsOver = (ball: BallMessage) =>
   (ball.legal && ball.ball === 6) || ball.score.wickets === 10 || ball.result !== null
