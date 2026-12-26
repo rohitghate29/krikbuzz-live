@@ -748,6 +748,33 @@ nav {
 
 /* Live */
 
+.ai-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--lamp);
+}
+
+.commentary {
+  padding: 0.6rem 1rem;
+  background: var(--surface);
+}
+
+.commentary p {
+  font-size: 1.1rem;
+}
+
+@media (max-width: 59.99rem) {
+  /* Joined to the scoreboard, from edge to edge. */
+  .commentary:first-child {
+    margin: -0.9rem -1rem 0;
+  }
+
+  .commentary p {
+    /* Room for two lines, so the page does not jump with every ball. */
+    min-height: 2.8em;
+  }
+}
+
 .state,
 .offline-note {
   display: grid;
@@ -1384,6 +1411,10 @@ th small {
     gap: 1.1rem;
     align-content: start;
     min-width: 0;
+  }
+
+  .commentary {
+    border-radius: 10px;
   }
 
   .centre:not(.full) .state {

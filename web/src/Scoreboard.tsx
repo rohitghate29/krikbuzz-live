@@ -106,6 +106,19 @@ export function Stage({ match, balls, connected, offline, delay, size, hit, onFu
   )
 }
 
+/** What the AI said about the latest ball. Shows nothing if it has no line for it. */
+export function Commentary({ ball }: { ball: BallMessage | undefined }) {
+  if (ball?.commentaryBy !== 'ai') return null
+  return (
+    <section className="commentary" aria-labelledby="commentary-title">
+      <h2 id="commentary-title" className="ai-label">
+        AI commentary
+      </h2>
+      <p>{ball.commentary}</p>
+    </section>
+  )
+}
+
 /** The chase, the win chance and who is in the middle. */
 export function MatchState({ match, balls }: { match: Match; balls: BallMessage[] }) {
   const inn = currentInnings(match)

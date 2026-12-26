@@ -15,7 +15,7 @@ import { Missed } from './Missed.tsx'
 import { Modal } from './Modal.tsx'
 import { Moments, Wicket } from './Moments.tsx'
 import { PickCard, Standings, usePredictions } from './Predict.tsx'
-import { MatchState, Stage } from './Scoreboard.tsx'
+import { Commentary, MatchState, Stage } from './Scoreboard.tsx'
 import { Scorecard } from './Scorecard.tsx'
 import { useMedia } from './useMedia.ts'
 
@@ -161,6 +161,7 @@ function Centre({ id, user, onLogin, account, live, onEvent, onRetry, onSeen }: 
 
   const overview = (
     <>
+      <Commentary ball={last} />
       <MatchState match={match} balls={balls} />
       <Moments moments={moments} onOpen={openMoment} />
     </>

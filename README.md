@@ -136,6 +136,8 @@ The AI never writes a number or a name that fans see. The large `figure` beside 
 2. Each line is checked. It is thrown away if it has a digit, a number or claim the ball does not support, a kind of shot, a fielding position, or an unknown gap.
 3. When a ball is bowled, the server picks a saved line and fills in the names from the ball. This is instant, so the live feed never waits for the AI.
 
+The latest line is shown under the score, and every line is in the ball-by-ball list, marked "AI".
+
 Saved lines are reused because the demo bowls about 34,000 balls a day, more than free AI limits allow. A new database takes several minutes to collect its lines. Until then, and if there is no AI key, balls get a plain sentence instead, marked `"commentaryBy": "template"`.
 
 The word check cannot catch every invented detail, such as "a clean strike". It does guarantee that no score or statistic comes from the AI.

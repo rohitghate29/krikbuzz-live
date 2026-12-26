@@ -18,7 +18,11 @@ const Row = memo(function Row({ ball }: { ball: BallMessage }) {
         <span>
           {ball.bowler} to {ball.striker}
         </span>
-        {ball.commentaryBy === 'ai' && <q>{ball.commentary}</q>}
+        {ball.commentaryBy === 'ai' && (
+          <q>
+            <span className="ai-label">AI</span> {ball.commentary}
+          </q>
+        )}
         {ball.result && <em>{ball.result}</em>}
       </p>
     </li>
