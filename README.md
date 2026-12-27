@@ -82,7 +82,7 @@ To check the real AI, put a key in `.env` and run `npm run ai-check -- moderatio
 ## Deploy for free on Render and Supabase
 
 1. Push the repo to GitHub.
-2. On Supabase, create a project in Singapore. In the database settings, set the pool size to 20, so the old and new versions can both connect during a deploy.
+2. On Supabase, create a project in Singapore. It allows 15 connections, and each running copy of the app uses 7, so the old and new versions fit during a deploy.
 3. Under **Connect**, copy the **Session pooler** link, put your password in it, and add `?uselibpqcompat=true&sslmode=require` to the end. The direct link needs IPv6 on the free plan.
 4. On Render, choose **New > Blueprint** and pick the repo. `render.yaml` fills in the settings, makes a `JWT_SECRET`, and asks for the rest: `DATABASE_URL` is the link from step 3.
 5. Run `npm run load-test -- https://<your app>.onrender.com 50 30`.

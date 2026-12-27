@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import pg from 'pg'
 
-const POOL_SIZE = 10
+// Two versions run at once during a deploy, and Supabase's free plan allows 15 connections in all.
+const POOL_SIZE = 7
 
 export function createPool(connectionString: string) {
   // Idle connections are kept, because opening them during a rush of fans delays everyone.
@@ -11,10 +12,15 @@ export function createPool(connectionString: string) {
   return pool
 }
 
-/** Opens every connection now, so the first rush of fans does not wait for them. */
+/**
+ * Opens every connection now, so the first rush of fans does not wait for them. If the database is short
+ * of connections, the app starts with fewer and opens the rest later.
+ */
 export async function warmUp(pool: pg.Pool) {
-  const connections = await Promise.all(Array.from({ length: POOL_SIZE }, () => pool.connect()))
-  for (const connection of connections) connection.release()
+  const connections = await Promise.allSettled(Array.from({ length: POOL_SIZE }, () => pool.connect()))
+  for (const connection of connections) if (connection.status === 'fulfilled') connection.value.release()
+  const failed = connections.find((connection) => connection.status === 'rejected')
+  if (failed) console.warn('Started with fewer database connections:', failed.reason.message)
 }
 
 export async function migrate(pool: pg.Pool) {
